@@ -1,0 +1,1023 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>하롱베이·사파 가족여행</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<style>
+/* 설계 메모: 여행 중 휴대폰으로 훑어보는 운영 도구. Impeccable(Operate 모드)과 Hallmark의 공개 규칙을 손으로 적용함.
+   글꼴 한 벌, 고정 크기 단계, 강조색은 현재 선택과 주 동작에만, 구분은 카드 대신 가는 선, 모든 색은 아래 토큰에서만.
+   예외: 한 화면 글자 수 제한은 지키지 않음. 이 페이지는 시간표와 예약 정보가 곧 내용이기 때문. 두 스킬의 자동 검사 도구는 돌리지 않았음. */
+:root{
+  --bg:#f3f5f8; --surface:#ffffff; --surface-2:#e9edf3;
+  --ink:#141b2d; --ink-2:#4a5468; --line:#d3d9e3;
+  --accent:#2a3f9e; --accent-ink:#ffffff; --accent-soft:#e4e8f7;
+  --ok:#1f6f4c; --ok-soft:#e2f1e9; --warn:#8a5a00; --warn-soft:#f7edd6; --danger:#b3263f; --danger-soft:#f9e3e7;
+  --move:#2a3f9e; --see:#1f6f4c; --eat:#b3263f; --rest:#6a4fa3; --stay:#4a5468;
+  --map-bg:#dfe6ea; --pin-shadow:0 1px 4px rgba(0,0,0,.35);
+  --font:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --t-xs:.8125rem; --t-sm:.875rem; --t-md:1rem; --t-lg:1.125rem; --t-xl:1.375rem; --t-2xl:1.75rem;
+  --r-panel:12px; --r-ctl:8px;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1420; --surface:#171d2b; --surface-2:#1e2536;
+  --ink:#e8ecf4; --ink-2:#a7b0c2; --line:#2c3549;
+  --accent:#8fa2ff; --accent-ink:#0f1420; --accent-soft:#232c4a;
+  --ok:#6fcf9f; --ok-soft:#173327; --warn:#e3b55a; --warn-soft:#3a2e12; --danger:#ff8fa3; --danger-soft:#3d1a22;
+  --move:#8fa2ff; --see:#6fcf9f; --eat:#ff8fa3; --rest:#b9a4ee; --stay:#a7b0c2;
+  --map-bg:#1e2536;
+  color-scheme:dark;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{overflow-x:clip}
+html{scroll-behavior:smooth;scroll-padding-top:60px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);font-size:var(--t-md);line-height:1.6;-webkit-text-size-adjust:100%}
+::selection{background:var(--accent);color:var(--accent-ink)}
+h1,h2,h3{margin:0;font-weight:700;line-height:1.3;color:var(--ink);text-wrap:balance;overflow-wrap:break-word;min-width:0}
+h1{font-size:var(--t-2xl);letter-spacing:-.02em}
+h2{font-size:var(--t-xl);letter-spacing:-.015em}
+h3{font-size:var(--t-md)}
+p{margin:0}
+a{color:var(--accent);text-underline-offset:3px}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-variant-numeric:tabular-nums}
+.sub{color:var(--ink-2);font-size:var(--t-sm)}
+.lead{color:var(--ink-2);max-width:68ch}
+
+/* 잠금 */
+#gate{min-height:100svh;display:grid;place-items:center;padding:24px}
+#gate form{width:min(340px,100%);display:grid;gap:14px}
+#pin{font-size:var(--t-xl);letter-spacing:.4em;text-align:center;padding:12px 8px 12px 20px;border-radius:var(--r-ctl);border:1px solid var(--line);background:var(--surface);width:100%}
+#gate button{padding:12px;border-radius:var(--r-ctl);border:1px solid var(--accent);background:var(--accent);color:var(--accent-ink);font-weight:600}
+#gate .err{color:var(--danger);min-height:1.6em;font-size:var(--t-sm)}
+
+/* 뼈대 */
+.shell{max-width:1160px;margin:0 auto}
+nav.menu{position:sticky;top:0;z-index:900;background:var(--surface-2);border-bottom:1px solid var(--line)}
+nav.menu ul{list-style:none;margin:0;display:flex;overflow-x:auto;scrollbar-width:none;padding:0 max(8px,env(safe-area-inset-right,0px)) 0 max(8px,env(safe-area-inset-left,0px))}
+nav.menu ul::-webkit-scrollbar{display:none}
+nav.menu a{display:block;white-space:nowrap;text-decoration:none;color:var(--ink-2);font-size:var(--t-sm);font-weight:500;padding:14px 10px;box-shadow:inset 0 -2px 0 transparent}
+nav.menu a:hover{color:var(--ink)}
+nav.menu a[aria-current="true"]{color:var(--accent);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.page{padding:0 max(16px,env(safe-area-inset-right,0px)) 48px max(16px,env(safe-area-inset-left,0px));min-width:0}
+@media (min-width:1040px){
+  html{scroll-padding-top:20px}
+  .shell{display:grid;grid-template-columns:184px minmax(0,1fr);gap:32px;padding:0 24px}
+  nav.menu{position:sticky;top:0;align-self:start;height:100svh;background:none;border:0;padding-top:36px}
+  nav.menu ul{display:grid;gap:2px;padding:0;overflow:visible}
+  nav.menu a{padding:8px 12px;border-radius:var(--r-ctl);box-shadow:none}
+  nav.menu a[aria-current="true"]{background:var(--accent-soft);box-shadow:none}
+  .page{padding:0 0 64px;max-width:900px}
+}
+
+header.top{padding:32px 0 8px;display:grid;gap:14px}
+.next{display:grid;gap:2px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);padding:14px 16px}
+.next b{font-size:var(--t-lg)}
+dl.status{margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line);border-radius:var(--r-panel);background:var(--surface);overflow:hidden}
+dl.status div{padding:11px 14px;border-bottom:1px solid var(--line);min-width:0}
+dl.status div:nth-child(odd){border-right:1px solid var(--line)}
+dl.status dt{font-size:var(--t-xs);color:var(--ink-2)}
+dl.status dd{margin:0;font-weight:600}
+@media (min-width:700px){dl.status{grid-template-columns:repeat(4,minmax(0,1fr))}dl.status div{border-bottom:0;border-right:1px solid var(--line)}dl.status div:last-child{border-right:0}}
+@media (max-width:699px){dl.status div:nth-last-child(-n+2){border-bottom:0}}
+
+section{padding-top:44px;display:grid;gap:14px}
+section > h2 + .lead{margin-top:-8px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-panel);min-width:0}
+.pad{padding:16px}
+.cols{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.stack{display:grid;gap:8px;align-content:start}
+ul.plain{margin:0;padding-left:1.1em;display:grid;gap:6px}
+.callout{border:1px solid var(--line);border-radius:var(--r-panel);padding:12px 14px;background:var(--warn-soft);font-size:var(--t-sm)}
+.callout strong{color:var(--warn)}
+.callout.danger{background:var(--danger-soft)} .callout.danger strong{color:var(--danger)}
+.callout.ok{background:var(--ok-soft)} .callout.ok strong{color:var(--ok)}
+.btn{display:inline-block;text-decoration:none;font-size:var(--t-sm);font-weight:600;padding:7px 12px;border-radius:var(--r-ctl);border:1px solid var(--line);color:var(--ink);background:var(--surface);white-space:nowrap}
+.btn:hover{border-color:var(--ink-2)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* 선택 탭 */
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r-ctl);padding:8px 12px;font-size:var(--t-sm);line-height:1.35}
+.tabs button:hover{border-color:var(--ink-2)}
+.tabs button span{display:block;font-size:var(--t-xs);color:var(--ink-2)}
+.tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.tabs button[aria-pressed="true"] span{color:inherit}
+.tabs button.today{border-color:var(--accent)}
+
+/* 시간표 */
+.tl{list-style:none;margin:0;padding:0}
+.tl li{display:grid;grid-template-columns:3.4rem 2.4rem minmax(0,1fr);column-gap:10px;padding:11px 16px;border-top:1px solid var(--line)}
+.tl li:first-child{border-top:0}
+.tl time{font-weight:600;font-variant-numeric:tabular-nums}
+.tl .kind{font-size:var(--t-xs);font-weight:600;padding-top:3px;color:var(--stay)}
+.tl .k-move .kind{color:var(--move)} .tl .k-see .kind{color:var(--see)} .tl .k-eat .kind{color:var(--eat)} .tl .k-rest .kind{color:var(--rest)}
+.tl .what{min-width:0}
+.tl .what b{font-weight:600}
+.tl .what small{display:block;color:var(--ink-2);font-size:var(--t-sm)}
+.tl .what a{font-size:var(--t-sm);font-weight:600}
+.tl li.now{background:var(--accent-soft)}
+.switch{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:var(--t-sm);margin:0 0 10px;cursor:pointer}
+.switch input{inline-size:1.1rem;block-size:1.1rem;margin:0;accent-color:var(--accent)}
+.pays{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:5px}
+.pay{font-size:var(--t-xs);border:1px solid var(--line);border-radius:4px;padding:1px 6px;color:var(--ink-2);overflow-wrap:anywhere}
+.pay b{font-weight:700;margin-right:5px;color:var(--stay)}
+.p-vnd b{color:var(--see)} .p-usd b{color:var(--warn)} .p-paid b{color:var(--rest)} .p-app b{color:var(--move)} .p-booked b{color:var(--ok)} .p-tobook b{color:var(--danger)}
+.dayhead{padding:14px 16px;border-bottom:1px solid var(--line);display:grid;gap:2px}
+
+/* 지도 */
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px}
+@media (max-width:760px){.mapgrid{grid-template-columns:1fr}}
+#map{height:min(60vh,500px);min-height:320px;border-radius:var(--r-panel);border:1px solid var(--line);background:var(--map-bg);z-index:0}
+.pin{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:var(--t-xs);background:var(--accent);color:var(--accent-ink);border:2px solid var(--surface);box-shadow:var(--pin-shadow)}
+ol.stops{margin:0;padding:6px 16px;list-style:none;counter-reset:s}
+ol.stops li{display:grid;grid-template-columns:1.6rem minmax(0,1fr);gap:8px;padding:9px 0;border-top:1px solid var(--line);font-size:var(--t-sm)}
+ol.stops li:first-child{border-top:0}
+ol.stops li::before{counter-increment:s;content:counter(s);font-weight:700;color:var(--accent);font-variant-numeric:tabular-nums}
+ol.stops small{display:block;color:var(--ink-2)}
+
+/* 목록 행 */
+.rows{list-style:none;margin:0;padding:0}
+.rows > li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 16px;padding:14px 16px;border-top:1px solid var(--line);align-items:start}
+.rows > li:first-child{border-top:0}
+.rows .name{font-weight:600}
+.rows .name span{font-weight:400;color:var(--ink-2);font-size:var(--t-sm)}
+.rows .desc{color:var(--ink-2);font-size:var(--t-sm);grid-column:1}
+.rows .meta{font-size:var(--t-sm);grid-column:1}
+.rows .meta b{font-variant-numeric:tabular-nums}
+.rows li.out .name{color:var(--ink-2);font-weight:500}
+.rows .act{grid-column:2;grid-row:1 / span 3;display:grid;gap:6px;justify-items:end}
+@media (max-width:560px){.rows > li{grid-template-columns:minmax(0,1fr)}.rows .act{grid-column:1;grid-row:auto;justify-items:start;grid-auto-flow:column;justify-content:start}}
+
+/* 체크 목록 */
+.prog{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--ok);transform-origin:left;transform:scaleX(0);transition:transform .2s ease-out}
+.checks .item{display:grid;grid-template-columns:22px minmax(0,1fr);gap:4px 12px;padding:14px 16px;border-top:1px solid var(--line);align-items:start}
+.checks .item:first-child{border-top:0}
+.checks input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ok)}
+.checks .ttl{font-weight:600;cursor:pointer;display:block}
+.checks input:checked + .body .ttl{text-decoration:line-through;color:var(--ink-2);font-weight:400}
+.checks input:checked + .body .opts{display:none}
+.checks small{display:block;color:var(--ink-2);font-size:var(--t-sm)}
+.checks .opts{list-style:none;margin:8px 0 0;padding:0}
+.checks .opts li{padding:8px 0;border-top:1px dashed var(--line);font-size:var(--t-sm)}
+.checks .opts a{font-weight:600}
+.checks .opts span{font-weight:600}
+.checks .opts b{color:var(--ok);font-size:var(--t-xs);margin-right:2px}
+.checks .due{display:block;font-size:var(--t-sm);color:var(--warn);font-weight:600}
+.checks input:checked + .body .due{display:none}
+
+/* 표 */
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:var(--t-sm)}
+th,td{padding:10px 14px;text-align:left;vertical-align:top;border-top:1px solid var(--line);font-weight:400}
+thead th{border-top:0;color:var(--ink-2);font-size:var(--t-xs);font-weight:600;white-space:nowrap}
+tbody th{font-weight:600}
+td.r,th.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot th,tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+tr.pick th,tr.pick td{background:var(--accent-soft)}
+#budget table{min-width:620px}
+#budget input{width:5.5rem;text-align:right;padding:5px 7px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface)}
+dl.totals{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:4px 24px;padding:14px 16px;border-bottom:1px solid var(--line)}
+dl.totals dt{font-size:var(--t-xs);color:var(--ink-2)}
+dl.totals dd{margin:0;font-weight:700;font-size:var(--t-lg);font-variant-numeric:tabular-nums}
+.conv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;align-items:end}
+.conv label{display:grid;gap:4px;font-size:var(--t-xs);color:var(--ink-2)}
+.conv input{padding:9px 10px;border:1px solid var(--line);border-radius:var(--r-ctl);background:var(--surface);width:100%;font-size:var(--t-md)}
+.conv output{font-weight:700;font-size:var(--t-lg);font-variant-numeric:tabular-nums}
+dl.kv{margin:0}
+dl.kv > div{display:grid;grid-template-columns:minmax(0,11rem) minmax(0,1fr);gap:4px 16px;padding:14px 16px;border-top:1px solid var(--line)}
+dl.kv > div:first-child{border-top:0}
+dl.kv dt{font-weight:600}
+dl.kv dt span{display:block;font-weight:400;font-size:var(--t-xs);color:var(--ink-2)}
+dl.kv dd{margin:0;color:var(--ink-2);font-size:var(--t-sm)}
+@media (max-width:560px){dl.kv > div{grid-template-columns:1fr}}
+details summary{cursor:pointer;font-weight:600;padding:14px 16px}
+details .inner{padding:0 16px 16px;display:grid;gap:10px;font-size:var(--t-sm)}
+footer{padding-top:36px;color:var(--ink-2);font-size:var(--t-xs)}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.prog i{transition:none}}
+</style>
+</head>
+<body>
+
+<noscript><p style="padding:24px">이 페이지는 자바스크립트를 켜야 열립니다.</p></noscript>
+
+<div id="gate">
+  <form id="gateForm" autocomplete="off">
+    <h1>하롱베이·사파 가족여행</h1>
+    <p class="sub">가족 비밀번호 네 자리를 입력하세요.</p>
+    <input id="pin" type="password" inputmode="numeric" maxlength="4" aria-label="비밀번호 네 자리" autofocus>
+    <button type="submit">열기</button>
+    <div class="err" id="gateErr" role="alert"></div>
+  </form>
+</div>
+
+<div id="app" class="shell" hidden>
+
+<nav class="menu" aria-label="바로 가기"><ul>
+  <li><a href="#schedule">일정</a></li><li><a href="#mapsec">지도</a></li><li><a href="#booking">예약</a></li><li><a href="#budget">비용</a></li><li><a href="#halong">하롱 투어</a></li><li><a href="#sapa">사파</a></li><li><a href="#hanoi">하노이</a></li><li><a href="#places">맛집과 카페</a></li><li><a href="#luggage">짐 보관</a></li><li><a href="#money">환전</a></li><li><a href="#apps">앱</a></li><li><a href="#pack">준비물</a></li>
+</ul></nav>
+
+<div class="page">
+
+<header class="top">
+  <div class="stack">
+    <h1>하롱베이·사파 가족여행</h1>
+    <p class="lead">2026년 12월 3일 목요일 밤에 떠나 8일 화요일 아침에 돌아옵니다. 장모님, 이모님, 성재, 혜원 네 사람.</p>
+  </div>
+  <div class="next" id="nextBox"><span class="sub" id="nextLabel"></span><b id="nextMain"></b><span class="sub" id="nextSub"></span></div>
+  <dl class="status">
+    <div><dt>가는편 7C2201</dt><dd class="num">12/3 21:20 인천<br>12/4 00:40 하노이</dd></div>
+    <div><dt>오는편 7C2202</dt><dd class="num">12/8 01:40 하노이<br>12/8 08:05 인천</dd></div>
+    <div><dt>예약 진행</dt><dd class="num" id="factProg"></dd></div>
+    <div><dt>예상 경비 (항공 포함, 4인)</dt><dd class="num" id="factBudget"></dd></div>
+  </dl>
+</header>
+
+<main>
+
+<section id="schedule">
+  <h2>일정</h2>
+  <p class="lead">날짜를 누르면 그날 시간표가 열립니다. 여행 중에는 오늘이 먼저 열리고 지금 할 일에 색이 들어옵니다.</p>
+  <div class="tabs" id="dayTabs" role="group" aria-label="날짜 선택"></div>
+  <label class="switch"><input type="checkbox" id="payToggle"> 돈과 이동 표시 <span class="sub">동 현금, 달러, 카드, 그랩·인드라이브, 예약 차량을 일정에 붙여 보여 줍니다</span></label>
+  <div class="panel">
+    <div class="dayhead"><h3 id="dayTitle"></h3><p class="sub" id="dayNote"></p></div>
+    <ul class="tl" id="dayTl"></ul>
+  </div>
+  <div class="cols">
+    <p class="callout danger"><strong>주말 야시장은 금·토·일에만 열립니다.</strong> 마지막 날은 월요일이라 야시장이 없어서, 하롱베이에서 돌아오는 12/4 금요일 저녁에 넣었습니다. 월요일 밤에는 따히엔 맥주 거리가 늦게까지 붐빕니다.</p>
+    <p class="callout"><strong>사파는 1.5일입니다.</strong> 12/6 오후에 계곡(모아나, 카페, 타반)과 고개(실버 폭포, 헤븐 게이트, 유리다리) 중 한 방향만 갈 수 있습니다. 안개에도 볼 것이 있는 계곡을 기본으로 잡았습니다.</p>
+  </div>
+</section>
+
+<section id="mapsec">
+  <h2>지도</h2>
+  <p class="lead">날짜를 고르면 그날 들르는 곳이 번호 순서대로 이어집니다.</p>
+  <div class="tabs" id="mapTabs" role="group" aria-label="지도 날짜 선택"></div>
+  <div class="mapgrid">
+    <div id="map" role="img" aria-label="날짜별 이동 지도"></div>
+    <div class="panel"><ol class="stops" id="mapStops"></ol></div>
+  </div>
+  <p class="sub">선은 방문 순서를 보여 주는 개략선이고, 서호 카페·기찻길·판시판 정상 좌표는 대략 위치입니다.</p>
+</section>
+
+<section id="booking">
+  <h2>예약</h2>
+  <p class="lead">확정된 예약을 먼저 적고, 아직 골라야 할 것을 여행 순서대로 이어 적었습니다. 체크한 내용은 이 기기에 저장됩니다.</p>
+  <h3>확정된 예약</h3>
+  <div class="panel scroll"><table style="min-width:1000px">
+    <thead><tr><th>항목</th><th>내용</th><th class="r">금액</th><th>누가 어떻게 냈나</th><th>남은 일</th><th>예약 확인</th></tr></thead>
+    <tbody>
+      <tr><th style="white-space:nowrap">항공권</th><td>제주항공 7C2201, 7C2202 왕복. 네 명</td><td class="r">1,170,000원</td><td>각자 냈습니다. 성재 39만 원(트립닷컴), 이모님 47만, 혜원 19만, 장모님 12만 원. 어느 카드였는지는 아직 적지 못했습니다</td><td>없음</td><td><a href="https://www.jejuair.net/ko/ibe/mypage/viewReservationList.do" target="_blank" rel="noopener">제주항공 예약 조회</a></td></tr>
+      <tr><th style="white-space:nowrap">하노이 숙소</th><td>TrangTrang Luxury Hotel. 12/3–12/5, 방 2개, 조식 포함</td><td class="r">314,959원</td><td><b>아직 안 냈습니다.</b> 부킹닷컴은 선결제 없이 마스터카드로 보증만 했고(아고다와 같은 카드), 호텔이 동으로 받습니다. 11/30이 지나 지금 취소하면 전액이 청구됩니다</td><td>새벽 2시 체크인이 되는지 답 받기</td><td><a href="https://secure.booking.com/myreservations.ko.html" target="_blank" rel="noopener">부킹닷컴 내 예약</a><br><a href="https://www.booking.com/hotel/vn/trangtrang-luxury.ko.html" target="_blank" rel="noopener">호텔 페이지</a></td></tr>
+      <tr><th style="white-space:nowrap">하롱베이 투어</th><td>마이리얼트립 한국어 당일 크루즈. 12/4, 네 명</td><td class="r">400,900원</td><td>성재 계정, 롯데카드 일시불. 11/15 21:34</td><td>여권 사진 보내기, 픽업 장소 알리기</td><td><a href="https://www.myrealtrip.com/reservations" target="_blank" rel="noopener">마이리얼트립 예약 내역</a><br><a href="https://experiences.myrealtrip.com/products/3888147" target="_blank" rel="noopener">상품 페이지</a></td></tr>
+      <tr><th style="white-space:nowrap">공항 픽업</th><td>마이리얼트립 단독 차량 7인승. 12/4 00:40 도착편, 호텔까지</td><td class="r">30,100원</td><td>성재 계정, 롯데카드 일시불. 11/15 22:02</td><td>미팅 장소와 기사 연락 방법 받기</td><td><a href="https://www.myrealtrip.com/reservations" target="_blank" rel="noopener">마이리얼트립 예약 내역</a><br><a href="https://experiences.myrealtrip.com/products/3888153" target="_blank" rel="noopener">상품 페이지</a></td></tr>
+      <tr><th style="white-space:nowrap">사파 가는 버스</th><td>HK Buslines VIP 캐빈. 12/5 08:30, 아래층 1인실 4장</td><td class="r">95,540원</td><td>성재 계정(NOL). 카드는 아직 적지 못했습니다</td><td>큰 캐리어 추가 요금 문의, 사파 드롭 장소로 파오스 알리기</td><td><a href="https://tour.yanolja.com/tna/products/6801bfaf-7404-4330-bfa2-81f6bb49ea38" target="_blank" rel="noopener">NOL 상품 페이지</a></td></tr>
+      <tr><th style="white-space:nowrap">사파 숙소</th><td>Pao's Sapa Leisure Hotel, 슈퍼 디럭스룸 2실. 12/5–12/7, 조식 포함</td><td class="r">520,580원</td><td>아고다, 하노이 숙소 보증과 같은 마스터카드. 11/28 자동 결제 예정이던 예약</td><td>11/28 자동 결제. 난방과 조식 시작 시각 문의</td><td><a href="https://www.agoda.com/ko-kr/account/bookings.html" target="_blank" rel="noopener">아고다 내 예약</a><br><a href="https://www.agoda.com/ko-kr/pao-s-sapa-leisure-hotel/hotel/sapa-vn.html" target="_blank" rel="noopener">호텔 페이지</a></td></tr>
+      <tr><th style="white-space:nowrap">돌아오는 버스</th><td>HK Buslines VIP 캐빈. 12/7 08:30 사파에서 하노이, 4장. 하노이 사무소(70 Nguyễn Hữu Huân) 하차</td><td class="r">96,404원</td><td>성재 계정(NOL). 카드는 아직 적지 못했습니다</td><td>아래층 4자리 확정과 파오스 픽업 문의</td><td><a href="https://tour.yanolja.com/tna/products/6801bfaf-7404-4330-bfa2-81f6bb49ea38" target="_blank" rel="noopener">NOL 상품 페이지</a></td></tr>
+      <tr><th style="white-space:nowrap">공항 샌딩</th><td>마이리얼트립 단독 차량 7인승. 12/7 22:30 Hanoi Luggage Storage(12B Hàng Thùng) 앞에서 공항까지. 편명 7C2202</td><td class="r">24,832원</td><td>성재 삼성 마스터카드 일시불. 12/1 20:08. 25,600원에서 3% 쿠폰</td><td>차량 정보와 기사 연락처 받기</td><td><a href="https://www.myrealtrip.com/reservations" target="_blank" rel="noopener">마이리얼트립 예약 내역</a></td></tr>
+    </tbody>
+    <tfoot><tr><th>합계</th><td></td><td class="r">2,653,315원</td><td>하노이 숙소 314,959원은 현지에서 냅니다</td><td></td><td></td></tr></tfoot>
+  </table></div>
+  <p class="sub">예약 확인 링크는 로그인한 뒤 예약 목록으로 이어집니다. 바우처와 판매자 메신저도 거기에 있습니다. 결제 카드는 12/1에 메일로 온 결제 내역에서 옮겨 적었습니다. 메일에 카드가 안 나온 항목은 "아직 적지 못했습니다"로 남겼습니다.</p>
+  <h3>아직 고를 것</h3>
+  <div class="panel">
+    <div class="pad stack"><b id="progText"></b><div class="prog"><i id="progBar"></i></div></div>
+    <div class="checks" id="todoList"></div>
+  </div>
+</section>
+
+<section id="budget">
+  <h2>비용</h2>
+  <p class="lead">네 명 합계이고 단위는 만 원입니다. 예약을 마친 항목은 결제한 금액이 실제 칸에 들어가 있습니다. 나머지는 쓴 금액을 적으면 합계에 반영되고 이 기기에 저장됩니다.</p>
+  <h3>한 사람당</h3>
+  <div class="panel scroll"><table style="min-width:600px">
+    <thead><tr><th>누구</th><th class="r">항공권</th><th class="r">공동 경비 몫</th><th class="r">지금까지</th><th class="r">앞으로 예상</th><th class="r">끝나면 예상</th></tr></thead>
+    <tbody id="perRows"></tbody>
+  </table></div>
+  <p class="sub">항공권은 각자 낸 금액이고, 숙소·투어·교통 같은 공동 경비는 넷이 똑같이 나눈다고 보고 계산했습니다. "지금까지"는 이미 결제했거나 결제가 확정된 금액입니다.</p>
+  <h3>항목별</h3>
+  <div class="panel">
+    <dl class="totals">
+      <div><dt>예상 합계 (4인)</dt><dd id="sumEst"></dd></div>
+      <div><dt>1인 평균</dt><dd id="sumPer"></dd></div>
+      <div><dt>실제 지출 (결제한 예약 포함)</dt><dd id="sumAct"></dd></div>
+      <div><dt>앞으로 쓸 예상</dt><dd id="sumLeft"></dd></div>
+    </dl>
+    <div class="scroll"><table>
+      <thead><tr><th>항목</th><th>근거</th><th class="r">예상</th><th class="r">실제</th></tr></thead>
+      <tbody id="budgetRows"></tbody>
+      <tfoot><tr><th colspan="2">합계</th><td class="r" id="footEst"></td><td class="r" id="footAct"></td></tr></tfoot>
+    </table></div>
+  </div>
+  <p class="sub">근거에 "추정"이라고 적힌 항목은 조사한 가격이 아니라 제가 잡은 범위입니다. 숙소 등급과 식당에 따라 크게 달라집니다.</p>
+  <div class="panel pad stack">
+    <h3>동을 원으로</h3>
+    <p class="sub">2026-11-10 기준 1달러는 약 25,550동, 약 1,346원입니다. 암산은 동에서 0을 하나 빼고 반으로 나누면 됩니다.</p>
+    <div class="conv">
+      <label for="cvVnd">베트남 동<input id="cvVnd" type="number" inputmode="numeric" value="100000" min="0" step="10000"></label>
+      <div><span class="sub">원화</span><br><output id="cvKrw" for="cvVnd"></output></div>
+      <div><span class="sub">달러</span><br><output id="cvUsd" for="cvVnd"></output></div>
+    </div>
+  </div>
+</section>
+
+<section id="halong">
+  <h2>하롱베이 투어</h2>
+  <p class="lead">마이리얼트립의 한국어 하롱베이 당일 크루즈를 12/4, 네 명으로 예약했습니다. 결제 금액은 400,900원입니다.</p>
+  <div class="panel"><dl class="kv">
+    <div><dt>결제 금액<span>11/15 예약</span></dt><dd>400,900원. 20인승 VIP 버스 네 명 정가 422,000원에 5% 쿠폰을 쓴 값과 같습니다.</dd></div>
+    <div><dt>픽업<span>12/4 아침</span></dt><dd>호텔 로비에서 07:00–08:30 사이. 정확한 시각은 12/3 21시 이후에 메신저로 옵니다. 숙소는 TrangTrang Luxury Hotel, 15 Hàng Dầu입니다.</dd></div>
+    <div><dt>코스<span>약 14시간</span></dt><dd>휴게소, 선착장, 승솟 동굴, 선상 뷔페, 항루언 카약 또는 대나무배, 티톱섬. 후기상 하노이에는 21시쯤 돌아옵니다.</dd></div>
+    <div><dt>포함<span>불포함은 음료</span></dt><dd>왕복 차량, 뷔페 점심, 입장권과 배편. 한국어 가이드는 성인 4인 이상 조건이라 해당됩니다.</dd></div>
+    <div><dt>취소<span>여행일 3일 전까지</span></dt><dd>12/1까지 요청하면 전액 환불, 그 뒤로는 환불이 없습니다. 접수는 평일 11시부터 18시까지입니다.</dd></div>
+  </dl></div>
+  <div class="cols">
+    <div class="stack">
+      <h3>투어 전에 할 일</h3>
+      <ul class="plain sub">
+        <li>마이리얼트립 메신저로 네 명의 여권 사진을 보냅니다. 보내지 않으면 예약이 확정되지 않습니다.</li>
+        <li>픽업 장소로 호텔 이름과 주소를 알립니다.</li>
+        <li>한국어 가이드가 버스부터 타는지 물어봅니다. 배에서 합류했다는 후기가 여럿입니다.</li>
+        <li>12/3 밤 21시 이후에 온 픽업 시각을 출국 전에 확인합니다.</li>
+      </ul>
+      <div class="btns"><a class="btn primary" href="https://experiences.myrealtrip.com/products/3888147" target="_blank" rel="noopener">예약한 상품 페이지</a></div>
+    </div>
+    <div class="stack">
+      <h3>당일에 알아 둘 것</h3>
+      <ul class="plain sub">
+        <li>호텔 조식이 07:00부터라 픽업이 이르면 못 먹습니다. 전날 호텔에 포장을 부탁하세요.</li>
+        <li>승솟 동굴은 돌계단이 이어지고, 티톱섬 전망대는 계단이 400개가 넘습니다. 장모님과 이모님은 해변에서 쉬셔도 됩니다.</li>
+        <li>배에는 물을 들고 탈 수 없어 음료를 사 마셔야 합니다.</li>
+        <li>가는 길에 진주 판매장에 들릅니다. 사지 않아도 됩니다.</li>
+        <li>뷔페는 해산물이 적다는 후기가 있습니다. 돌아와서 먹을 저녁을 따로 생각해 두세요.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="sapa">
+  <h2>사파에서 볼 것</h2>
+  <p class="lead">적어 주신 23곳을 넣은 곳, 맑은 날에만 바꿔 갈 곳, 뺀 곳으로 나눴습니다. 이름이 여럿이어도 같은 길 위에 있는 곳은 한 줄로 묶었습니다.</p>
+  <div class="panel"><ul class="rows" id="sapaList"></ul></div>
+  <p class="callout ok"><strong>판시판 표는 12/5 저녁에 사는 것을 권합니다.</strong> 정상 푸니쿨라는 올라갈 때만 타고 내려올 때는 걷기로 했습니다. 표는 날짜만 정해지고 시간 예약은 없습니다. 클룩은 11/27에 보니 가장 빠른 날짜가 다음 날이라, 당일 아침에는 살 수 없어 보입니다. 12/5 저녁에 예보를 보고 사고, 애매하면 12/6 아침에 선 플라자 매표소에서 삽니다.</p>
+  <h3>판시판 자리와 날씨</h3>
+  <div class="panel"><dl class="kv">
+    <div><dt>자리는 예약이 아닙니다<span>선착순</span></dt><dd>산악열차와 케이블카 모두 좌석 번호가 없습니다. 줄 선 순서대로 타서 자리를 잡습니다. 창가를 원하면 문이 열릴 때 앞쪽에 서 있어야 합니다.</dd></div>
+    <div><dt>산악열차<span>올라갈 때 왼쪽 창가</span></dt><dd>선 플라자에서 케이블카역까지 가는 동안 왼쪽으로 무엉호아 계곡과 다랑논이 보입니다. 내려올 때는 오른쪽입니다.</dd></div>
+    <div><dt>케이블카<span>창가</span></dt><dd>30명쯤 타는 큰 객차라 가운데에 서면 잘 안 보입니다. 한 안내 글은 오른쪽이 무엉호아 계곡, 왼쪽이 산줄기와 구름이라고 합니다. 앞 창가를 원하면 한 대를 보내고 다음 객차를 맨 앞에서 기다리겠다고 해 보세요. 계곡은 내려올 때 더 넓게 보입니다.</dd></div>
+    <div><dt>걸리는 시간<span>3시간 반~4시간 반</span></dt><dd>선 플라자를 떠나 다시 돌아올 때까지입니다. 산악열차 5~10분, 케이블카 15~20분, 정상 푸니쿨라 몇 분이고, 갈아탈 때마다 10~20분씩 걷고 기다립니다. 정상에서 30~40분, 계단으로 내려오며 대불과 절을 보는 데 40~60분을 잡았습니다. 클룩 안내는 3~5시간입니다. 일요일이라 줄이 길면 더 걸립니다.</dd></div>
+    <div><dt>내려올 때 계단<span>600~700개</span></dt><dd>정상 푸니쿨라는 올라갈 때만 탑니다. 내려올 때는 대불과 절을 지나 케이블카역까지 계단으로 걷습니다. 젖은 날은 미끄럽습니다. 힘들면 정상 쪽 역에서 하행 표(15만 동)를 따로 살 수 있는지 물어보세요.</dd></div>
+    <div><dt>12월 안개<span>사파 관측소 평균 13일</span></dt><dd>사파 시내는 12월에 평균 13일 안개가 끼고 14일 비가 옵니다. 정상만 따로 잰 통계는 없습니다. 시내가 맑아도 정상이 구름 속일 수 있고, 반대로 케이블카가 안개를 뚫고 올라가 구름바다를 보는 날도 있습니다. 구름바다는 08:00~10:00에 가장 잘 보이고 11시가 넘으면 구름이 다시 덮는 날이 많습니다.</dd></div>
+    <div><dt>운행 시각<span>12/5 저녁에 확인</span></dt><dd>일요일 첫 산악열차 시각이 자료마다 07:15에서 08:45까지 다릅니다. 호텔이나 선 플라자에서 12/6 첫 차와 마지막 상행(14:15~14:30쯤) 시각을 물어보세요.</dd></div>
+  </dl></div>
+</section>
+
+<section id="hanoi">
+  <h2>하노이에서 꼭 할 것</h2>
+  <p class="lead">적어 주신 것들이 일정의 어디에 들어갔는지입니다.</p>
+  <div class="panel"><dl class="kv">
+    <div><dt>기찻길<span>12/7 18:40</span></dt><dd>쩐푸 구간 카페에 앉아 열차를 기다립니다. 평일 저녁은 19시 이후에 지나간다는 안내가 많지만 글마다 달라서, 낮에 카페에 시각을 물어보고 순서를 맞추세요.</dd></div>
+    <div><dt>서호 한 바퀴<span>12/7 15:50</span></dt><dd>둘레가 약 17km라 오토바이로 40~50분입니다. 직접 빌려 타는 것은 권하지 않습니다. 한국 국제면허가 베트남에서 통하는지 확인하지 못했고 단속 사례가 있습니다. 그랩 바이크 뒷자리에 타면 같은 길을 돌 수 있고, 장모님은 그랩 카로 함께 움직이면 됩니다.</dd></div>
+    <div><dt>야시장<span>12/4 21:15</span></dt><dd>금·토·일에만 열려서 하롱베이에서 돌아온 금요일 밤에 갑니다.</dd></div>
+    <div><dt>맥주 거리<span>12/7 19:40</span></dt><dd>따히엔 거리. 12/4 밤에도 야시장 바로 옆이라 지나가게 됩니다.</dd></div>
+    <div><dt>근처 공원 산책<span>12/4 21:45, 12/7 20:10</span></dt><dd>호안끼엠 호수가 야시장과 맥주 거리에서 걸어서 5분입니다. 금요일 밤에는 호수 둘레가 차 없는 거리입니다.</dd></div>
+    <div><dt>분짜<span>12/7 14:40</span></dt><dd>고르신 두 곳 중 서호 가는 길목인 분짜 34를 먼저 넣었습니다. 분짜는 점심 음식이라 늦은 오후에는 닫는 집이 많습니다.</dd></div>
+    <div><dt>쌀국수<span>12/4 20:30, 12/7 18:00</span></dt><dd>퍼 10 리꾸옥스. 12/5 아침 버스를 타기 전에 한 그릇 더 먹을 수도 있습니다.</dd></div>
+    <div><dt>코코넛 음료<span>12/4 22:10, 12/7</span></dt><dd>콩카페의 코코넛 커피. 야시장 옆 꺼우고점과 기찻길 옆 쩐푸점이 동선 위에 있습니다.</dd></div>
+  </dl></div>
+</section>
+
+<section id="places">
+  <h2>맛집과 카페, 마사지</h2>
+  <p class="lead">평점은 2026-11-10과 11일에 구글 지도에서 직접 본 숫자입니다.</p>
+  <div class="tabs" id="placeTabs" role="group" aria-label="장소 분류"></div>
+  <div class="panel"><ul class="rows" id="placeList"></ul></div>
+  <p class="sub">여행 글에 자주 나오는 서호 카페 6 Degrees는 임시 휴업, Maison de Tet Decor는 폐업으로 구글 지도에 표시되어 있어 뺐습니다.</p>
+</section>
+
+<section id="luggage">
+  <h2>짐 보관</h2>
+  <p class="lead">캐리어는 사파까지 가져갑니다. 12/7 하노이에 돌아와 HK Buslines 사무소에서 내린 뒤, 공항으로 떠나는 22:20까지 사무소 옆 Hanoi Luggage Storage에 맡깁니다.</p>
+  <div class="panel"><dl class="kv">
+    <div><dt>Hanoi Luggage Storage<span>정함, 버스 사무소에서 약 80m</span></dt><dd>12B Hàng Thùng. 구글 4.7(46). 구글 지도 영업시간은 06:00–23:00이고, 가게 안내에는 24시간이며 문이 닫혀 있으면 연락하라고 되어 있습니다. 왓츠앱 +84 973 733 145. 요금표는 공개되어 있지 않아 맡길 때 확인합니다. 공항 가는 차를 그랩보다 싸게 불러 줬다는 한국인 후기가 여럿 있습니다. 여권과 현금 같은 귀중품은 넣지 마세요. <a href="https://www.google.com/maps/search/?api=1&query=Hanoi+Luggage+Storage&query_place_id=ChIJIaVfpn-rNTER7Xu2L8TJjkI" target="_blank" rel="noopener">구글 지도</a></dd></div>
+    <div><dt>묵었던 호텔에 반나절 맡기기<span>대안, 보통 무료</span></dt><dd>12/5 체크아웃할 때 "12/7 14:15부터 22:30까지 캐리어 4개"를 맡아 줄 수 있는지 물어보세요. 묵고 간 손님의 짐은 맡아 주는 것이 일반적이지만 호텔마다 다릅니다. 보관증을 받아 두고 여권과 현금 같은 귀중품은 넣지 마세요.</dd></div>
+    <div><dt>마사지 숍에 맡기기<span>예약 때 확인</span></dt><dd>라비엔 스파는 짐 보관과 샤워가 무료로 포함됩니다. 다만 마지막 예약이 21:00이라 60분 코스만 됩니다. 다른 숍은 캐리어 4개를 13:30부터 맡아 주는지 예약할 때 물어봐야 합니다.</dd></div>
+    <div><dt>유료 짐 보관소<span>가방 1개 하루 2~6달러</span></dt><dd>구시가지에 가게형 보관소와 앱 예약 보관소(Bounce, Radical Storage 등)가 여럿 있습니다. 다른 보관소가 필요할 때 씁니다. 찾는 시각이 밤 10시가 넘으므로 영업 종료 시각을 확인하세요.</dd></div>
+    <div><dt>공항으로 먼저 보내기<span>유료 배송</span></dt><dd>마이리얼트립에 하노이 시내에서 노이바이 공항으로 캐리어를 보내 주는 서비스가 있습니다. 호텔에 다시 들르지 않아도 되지만, 요금과 접수 마감 시각을 확인해야 합니다.</dd></div>
+    <div><dt>공항 보관소<span>가방 1개 하루 약 10만 동</span></dt><dd>노이바이 공항에도 보관소가 있지만 시내에서 45분 거리라 이 일정에는 맞지 않습니다.</dd></div>
+  </dl></div>
+  <div class="cols">
+    <div class="stack">
+      <h3>이 일정에서는 이렇게</h3>
+      <ul class="plain sub">
+        <li>12/4는 같은 호텔에 이틀 묵으므로 짐은 방에 둡니다. 야시장은 빈손으로 갑니다.</li>
+        <li>12/5 06:30, 캐리어 4개를 끌고 버스 사무소로 갑니다. 캐리어는 버스 짐칸에 싣습니다.</li>
+        <li>12/5–12/7, 캐리어는 사파 숙소에 두고 작은 배낭만 메고 다닙니다.</li>
+        <li>12/7 14:15, 하노이 HK Buslines 사무소에 내리면 바로 옆 Hanoi Luggage Storage에 캐리어를 맡깁니다.</li>
+        <li>12/7 22:20, 마사지가 끝나면 맡긴 곳에서 캐리어를 찾아 그 앞에서 공항 차를 탑니다.</li>
+      </ul>
+    </div>
+    <div class="stack">
+      <h3>호텔을 고를 때</h3>
+      <ul class="plain sub">
+        <li>구시가지 동쪽이면 버스 사무소(204 Trần Quang Khải), 마사지 숍, 호텔이 모두 걸어서 10분 안입니다.</li>
+        <li>토요일 아침에는 호수 둘레가 차 없는 거리일 수 있습니다. 12/5 06:30에 차가 호텔 앞까지 들어오는지 호텔에 물어보세요.</li>
+        <li>호텔이 저녁에 샤워실이나 반나절 객실을 유료로 내주는지도 물어볼 만합니다.</li>
+      </ul>
+      <div class="btns"><a class="btn" href="https://experiences.myrealtrip.com/products/4973424" target="_blank" rel="noopener">라비엔 스파</a><a class="btn" href="https://www.myrealtrip.com/offers/36676" target="_blank" rel="noopener">캐리어 공항 배송</a><a class="btn" href="https://bounce.com/luggage-storage/hanoi" target="_blank" rel="noopener">Bounce 보관소</a></div>
+    </div>
+  </div>
+</section>
+
+<section id="money">
+  <h2>환전과 결제</h2>
+  <p class="lead">자정에 도착해 다음 날 새벽부터 움직이고 사파에는 주말에 머뭅니다. 시내 금은방에 들를 시간이 없다는 점에 맞췄습니다.</p>
+  <div class="panel"><dl class="kv">
+    <div><dt>트래블 카드로 공항 ATM 출금<span>주력</span></dt><dd>트래블 카드로 노이바이 입국장 ATM에서 900만 동(약 48만 원)을 뽑습니다. 12/4부터 12/7 아침까지, 사파에서 쓸 돈까지 이 돈으로 버팁니다. 12/7 하노이 오후 몫(300만~550만 동)은 구시가지 ATM에서 한 번 더 뽑거나 달러를 바꿉니다. 한국어 여행 글들은 VPBank와 TPBank ATM이 현지 수수료가 없다고 안내합니다. 조건은 바뀔 수 있으니 출발 전 카드 앱에서 확인하세요.</dd></div>
+    <div><dt>달러 230달러<span>예비, 준비됨</span></dt><dd>100달러 신권이 환율이 가장 좋고, 접히거나 낙서된 지폐는 거절될 수 있습니다. 모자랄 때 호텔이나 12/7 하노이 하쭝 거리 금은방에서 바꿉니다. 팁용 1달러 지폐 10장을 따로 챙기세요.</dd></div>
+    <div><dt>사파 가기 전에 현금 확보<span>주의</span></dt><dd>사파 ATM은 주말에 돈이 자주 떨어지고 1회 한도가 200만~300만 동입니다. 수수료를 4% 넘게 뗀 사례도 있습니다. 사파에 있는 날이 토·일이므로 하노이에서 미리 뽑아 가세요.</dd></div>
+  </dl></div>
+  <div class="panel scroll"><table style="min-width:540px">
+    <thead><tr><th>어디에</th><th>무엇으로</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><th>투어, 버스, 마사지 예약</th><td>한국에서 카드 선결제</td><td>현지 현금이 거의 들지 않습니다</td></tr>
+      <tr><th>공항 새벽 픽업</th><td>사전 예약 (카드)</td><td>새벽 1시에 택시 흥정을 피합니다</td></tr>
+      <tr><th>호텔, 판시판 매표소</th><td>카드</td><td>Pao's는 체크인 때 카드나 현금으로 보증금을 받습니다</td></tr>
+      <tr><th>현금만으로 확인된 곳</th><td>현금 (동)</td><td>퍼 10, 분짜 34, 분짜 따(미쉐린 안내), 모아나, 깟깟 매표소, 야시장, 휴게소 화장실</td></tr>
+      <tr><th>카드가 될 수도 있는 곳</th><td>현금 준비, 카드는 물어보고</td><td>시카고 피자, 콩카페는 된다는 자료가 있습니다. 야미는 카드면 10%를 더 받는다는 후기가 있습니다. 사파 식당 중에는 3~5%를 붙이는 곳이 있습니다</td></tr>
+      <tr><th>확인하지 못한 곳</th><td>현금 준비</td><td>반꾸온 띠엔리, 비엣트레킹 커피, 마사지 017, 하노이 스파, 서호 카페, 짐 보관소</td></tr>
+      <tr><th>그랩</th><td>앱에 카드 연결 또는 현금</td><td>한국 번호로 미리 가입하고, 카드는 베트남에 도착해 위치 권한을 켠 뒤 등록하면 잘 된다는 후기가 많습니다. 안 되면 현금</td></tr>
+      <tr><th>사파 택시, 입장료, 야시장, 기찻길 카페</th><td>현금 (동)</td><td>1만~5만 동 지폐가 편합니다</td></tr>
+      <tr><th>팁</th><td>1달러 또는 2만~5만 동</td><td>대나무배 뱃사공 1인 1달러</td></tr>
+    </tbody>
+  </table></div>
+  <div class="cols">
+    <div class="stack"><h3>얼마나 가져갈까</h3><ul class="plain sub"><li>11/30에 일정의 식당과 관광지를 하나씩 확인해 다시 셌습니다. 네 명이 현금으로 쓸 돈은 900만~1,400만 동(약 48만~75만 원)입니다.</li><li>날짜별: 12/4 80만~120만, 12/5 140만~200만, 12/6 320만~490만, 12/7 340만~570만 동.</li><li>가장 큰 몫은 마사지 두 번(300만~480만 동)입니다. 두 곳 모두 카드가 되면 현금은 600만~900만 동으로 줄어듭니다.</li><li>판시판 표는 클룩 카드 결제라 넣지 않았습니다. 매표소에서 사면 488만 동이 더 듭니다.</li><li>남은 동은 되팔면 손해가 크니 12/7 마사지와 공항에서 다 쓰세요.</li></ul></div>
+    <div class="stack"><h3>헷갈리기 쉬운 것</h3><ul class="plain sub"><li>50만 동과 2만 동 지폐가 둘 다 파란색입니다. 0의 개수를 세어 보세요.</li><li>공항 환전소는 환율 차이가 가장 큽니다. 꼭 필요하면 50달러만 바꾸세요.</li><li>ATM이 원화로 결제할지 물으면 거절하고 동으로 진행하세요.</li></ul></div>
+  </div>
+  <details class="panel"><summary>현금이 필요한 순간 모아 보기</summary>
+    <div class="inner scroll"><table style="min-width:560px">
+      <thead><tr><th>날짜</th><th>시각</th><th>무엇</th><th>필요한 돈</th></tr></thead>
+      <tbody id="payRows"></tbody>
+    </table></div>
+  </details>
+</section>
+
+<section id="apps">
+  <h2>앱</h2>
+  <p class="lead">출발 전에 설치하고 로그인까지 해 두세요. 현지에서는 인증 문자를 받기 어렵습니다.</p>
+  <div class="panel"><dl class="kv">
+    <div><dt>그랩<span>Grab</span></dt><dd>하노이 시내 이동의 기본입니다. 카드를 미리 연결하고, 안 될 때를 대비해 현금도 준비합니다. 사파에서는 차가 거의 잡히지 않아 호텔 차량과 택시를 씁니다.</dd></div>
+    <div><dt>인드라이브<span>inDrive</span></dt><dd>요금을 제안하고 기사가 수락하는 방식의 호출 앱입니다. 비나 퇴근 시간에 그랩 요금이 뛸 때 비교용으로 씁니다. 흥정에 시간이 걸리고 기사가 안 잡힐 수 있어 공항 새벽 픽업에는 맞지 않습니다.</dd></div>
+    <div><dt>Xanh SM<span>전기 택시</span></dt><dd>앱에 요금이 미리 뜨는 전기 택시입니다. 요금이 그랩과 비슷하다는 2026년 안내가 있어, 그랩이 안 잡힐 때 두 번째로 열어 봅니다. 사파에서 되는지는 확인하지 못했습니다.</dd></div>
+    <div><dt>배달K<span>한국어 배달</span></dt><dd>숙소로 음식을 시킬 때 씁니다. 하노이 배달 가능 지역과 결제 방법은 확인하지 못했으니 설치 후 숙소 주소를 넣어 보세요.</dd></div>
+    <div><dt>Traveler<span>맛집, 마사지 할인</span></dt><dd>12/7 마사지를 예약하기 전에 같은 숍의 할인 쿠폰이 있는지 먼저 찾아보세요. 앱 내용은 제가 확인하지 못했습니다.</dd></div>
+    <div><dt>구글 지도<span>오프라인 지도 저장</span></dt><dd>하노이와 사파 지역을 미리 내려받아 두면 산에서 데이터가 끊겨도 됩니다. 이 페이지의 지도 버튼이 모두 구글 지도로 열립니다.</dd></div>
+    <div><dt>파파고 또는 구글 번역<span>사진 번역</span></dt><dd>메뉴판과 택시 흥정에 씁니다. 베트남어 오프라인 팩을 받아 두세요.</dd></div>
+    <div><dt>잘로<span>Zalo</span></dt><dd>버스 회사와 호텔이 연락에 쓰는 메신저입니다. Sapa Express 문의가 잘로와 왓츠앱으로 옵니다.</dd></div>
+    <div><dt>예약한 곳의 앱<span>마이리얼트립, 클룩, 트래블 카드</span></dt><dd>바우처와 카드 잔액을 오프라인에서도 볼 수 있게 미리 열어 둡니다.</dd></div>
+  </dl></div>
+  <h3>구간마다 무엇을 타나</h3>
+  <div class="panel scroll"><table style="min-width:640px">
+    <thead><tr><th>구간</th><th>언제</th><th>타는 것</th><th>메모</th></tr></thead>
+    <tbody>
+      <tr><th>공항에서 호텔</th><td class="num">12/4 01:00</td><td>미리 예약한 7인승</td><td>마이리얼트립 7인승으로 예약했습니다. 그랩은 예비</td></tr>
+      <tr><th>호텔에서 버스 사무소</th><td class="num">12/5 07:50</td><td>걸어서</td><td>70 Nguyễn Hữu Huân까지 약 160m</td></tr>
+      <tr><th>숙소와 사파 시내</th><td class="num">12/5 저녁</td><td>택시</td><td>호텔에 부탁합니다. 그랩은 거의 잡히지 않습니다. 모아나는 숙소에서 걸어갑니다</td></tr>
+      <tr><th>선 플라자, 깟깟 마을</th><td class="num">12/6</td><td>택시</td><td>07:10 선 플라자, 13:15 깟깟, 15:30 깟깟에서 시내, 19:20 숙소. 탈 때마다 총액을 먼저 정합니다</td></tr>
+      <tr><th>하노이 시내 이동</th><td class="num">12/7 오후</td><td>그랩 7인승</td><td>요금이 뛰면 Xanh SM, 인드라이브와 비교합니다</td></tr>
+      <tr><th>서호 한 바퀴</th><td class="num">12/7 15:50</td><td>그랩 바이크나 그랩 7인승</td><td>바이크는 한 사람에 한 대씩 부릅니다</td></tr>
+      <tr><th>시내에서 공항</th><td class="num">12/7 22:30</td><td>미리 예약한 7인승</td><td>마이리얼트립 25,600원. 그랩 7인승은 예비</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="pack">
+  <h2>준비물</h2>
+  <p class="lead">12월 사파 시내는 5~12°C, 판시판 정상은 0°C 안팎입니다. 하노이는 15~22°C로 가을 옷차림입니다.</p>
+  <div class="panel"><div class="checks" id="packList"></div></div>
+</section>
+
+<section>
+  <details class="panel"><summary>결정 기록과 참고 자료</summary>
+    <div class="inner">
+      <p><b>정해진 것</b></p>
+      <ul class="plain">
+        <li>인원은 장모님, 이모님, 성재, 혜원 네 명이고 방은 2개씩 잡습니다. 11/15에 세 명에서 바뀌었습니다.</li>
+        <li>항공권은 제주항공 왕복으로 합계 117만 원입니다. 이모님 47만, 성재 39만, 혜원 19만, 장모님 12만 원.</li>
+        <li>하노이 숙소는 TrangTrang Luxury Hotel입니다. 12/3–12/5, 방 2개, 314,959원. 11/15 예약.</li>
+        <li>하롱베이는 마이리얼트립 한국어 당일 크루즈입니다. 네 명 400,900원. 11/15 예약. 단독 차량 투어(64만 원)와 비교해 골랐습니다.</li>
+        <li>공항 새벽 픽업은 마이리얼트립 7인승입니다. 30,100원. 11/15 예약. 호텔 차량(22달러)과 값이 같아 한국어로 연락되는 쪽을 골랐습니다.</li>
+        <li>사파는 하노이에서 이틀 밤을 자고 12/5 08:30 HK Buslines 캐빈버스로 갑니다. 아래층 1인실 4장, 95,540원. 11/15 NOL에서 예약. 야간 기차와 밤 버스는 잠이 모자라고 야시장을 못 가서 뺐습니다.</li>
+        <li>버스가 14:15에 닿아 깟깟 마을을 12/6 오후로 옮기고, 도착한 날은 모아나와 시내 산책만 합니다.</li>
+        <li>사파 숙소는 Pao's Sapa Leisure Hotel에서 2박합니다. 슈퍼 디럭스룸 2실, 조식 포함, 520,580원. 11/15 아고다에서 예약. 시내와 나눠 묵는 안과 값이 비슷했고 짐을 옮기지 않아도 되어 골랐습니다.</li>
+        <li>캐리어는 사파까지 가져가고, 12/7 하노이에서 반나절만 맡깁니다.</li>
+        <li>마지막 날은 사파에서 아침에 내려와 하노이에서 보내고 밤에 공항으로 갑니다.</li>
+      </ul>
+      <p><b>아직 정하지 않은 것</b></p>
+      <ul class="plain">
+        <li>사파에서 돌아오는 버스, 12/7 마사지와 공항 샌딩.</li>
+      </ul>
+      <p><b>확인하지 못한 것</b></p>
+      <ul class="plain">
+        <li>네이버 블로그는 접근이 막혀 읽지 못했습니다.</li>
+        <li>기찻길 열차 시각은 글마다 다릅니다. 평일은 19:00 이후가 많다는 안내와 17:00–18:30이 가장 확실하다는 안내가 함께 있습니다.</li>
+        <li>사파에서 하노이로 오는 Sapa Express 아침 편은 누워 가는 캐빈이 아니라 좌석 리무진입니다.</li>
+        <li>리틀 사파, 분짜 흐엉리엔, 라비엔 스파의 구글 평점은 확인하지 못했습니다.</li>
+        <li>12/7 반나절 짐 보관은 일반적인 관행으로 안내했을 뿐, 묵을 호텔에 직접 확인해야 합니다.</li>
+        <li>캐빈버스의 짐 무게나 개수 제한은 확인하지 못했습니다.</li>
+      </ul>
+      <p class="sub"><a href="https://sapaexpress.com/en/bus-schedule.html" target="_blank" rel="noopener">Sapa Express 시간표</a>, <a href="https://vexere.com/en-US/bus-ticket-booking-from-ha-noi-to-sa-pa-lao-cai-124t24241.html" target="_blank" rel="noopener">Vexere</a>, <a href="https://junglebosstours.com/explorer/tourism-blog/hanoi-train-street" target="_blank" rel="noopener">기찻길 안내</a>, <a href="https://www.vietnamtourism.com/en/hanoi-weekend-night-market-what-to-eat-and-buy-on-the-old-quarter-walking-street" target="_blank" rel="noopener">주말 야시장</a>, <a href="https://www.vietnamtourism.com/en/luggage-storage-in-vietnam-where-to-leave-bags-between-trains-flights-and-hotels" target="_blank" rel="noopener">짐 보관 안내</a>, <a href="https://www.vietnamtourism.com/en/exchanging-money-in-sapa-why-atms-run-dry-and-what-to-do-about-it" target="_blank" rel="noopener">사파 ATM</a>, <a href="https://www.trvlogue.com/en/sapa-fansipan-cable-car-guide" target="_blank" rel="noopener">판시판 요금</a></p>
+    </div>
+  </details>
+</section>
+
+</main>
+<footer>시각과 요금은 2026년 11월에 조사한 대략값입니다. 예약 화면에서 날짜를 넣어 다시 확인하세요.</footer>
+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+(function(){
+"use strict";
+/* 잠금은 가족용 가벼운 가림막이며 보안 장치가 아닙니다. */
+function h(s){let x=5381;for(const c of s)x=((x*33)^c.charCodeAt(0))>>>0;return x;}
+const KEY=820225017, $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+function ok(){try{return sessionStorage.getItem("sapa-ok")==="1"}catch(e){return false}}
+function open(){$("gate").hidden=true;$("app").hidden=false;try{sessionStorage.setItem("sapa-ok","1")}catch(e){}start();}
+$("gateForm").addEventListener("submit",function(e){e.preventDefault();const v=$("pin").value.trim();
+  if(h("sapa:"+v)===KEY)open();else{$("gateErr").textContent="번호가 맞지 않습니다. 다시 입력해 주세요.";$("pin").select();}});
+
+const gm=q=>"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(q);
+/* 부킹닷컴에서 숙소 이름을 날짜, 성인 4명, 방 2개로 검색 */
+/* 부킹닷컴 숙소 페이지를 12/3–12/5, 성인 4명, 방 2개로 열기 */
+const bkh=slug=>"https://www.booking.com/hotel/vn/"+slug+".ko.html?checkin=2026-12-03&checkout=2026-12-05&group_adults=4&no_rooms=2&group_children=0";
+/* 부킹닷컴 숙소 페이지를 지정한 날짜, 성인 4명, 방 2개로 열기 */
+const bkd=(slug,i,o)=>"https://www.booking.com/hotel/vn/"+slug+".ko.html?checkin="+i+"&checkout="+o+"&group_adults=4&no_rooms=2&group_children=0";
+const bk=(q,i,o)=>"https://www.booking.com/searchresults.ko.html?ss="+encodeURIComponent(q)+"&checkin="+i+"&checkout="+o+"&group_adults=4&no_rooms=2&group_children=0";
+const el=(t,c,html)=>{const e=document.createElement(t);if(c)e.className=c;if(html!=null)e.innerHTML=html;return e;};
+const KIND={move:"이동",see:"관광",eat:"식사",rest:"휴식",stay:"수속"};
+
+const P={
+  noibai:[21.2187,105.8042], hotel:[21.0315,105.854], halong:[20.929,106.988], busHN:[21.0325,105.8575], busHK:[21.0329,105.8543], lug:[21.0325,105.8549],
+  market:[21.035,105.851], lake:[21.0288,105.8525], beer:[21.0352,105.852],
+  sapa:[22.3353,103.8419], catcat:[22.329,103.832], viet:[22.3338,103.8367], fansipan:[22.3033,103.775],
+  cable:[22.327,103.825], moana:[22.3274,103.846], paos:[22.3269,103.8467], cafe1600:[22.3248,103.8572], yummy:[22.3303,103.8457], sapalake:[22.3381,103.8459], hkSapa:[22.3406,103.8403], massage017:[22.334,103.8417], thienly:[22.3358,103.8454], chicago:[22.3329,103.8401], bestview:[22.3214,103.8731],
+  tavan:[22.299,103.888], silver:[22.3619,103.7777], heaven:[22.3524,103.7654], glass:[22.3724,103.7575],
+  buncha34:[21.0413,105.8473], tranquoc:[21.0479,105.8368], quangan:[21.0625,105.827],
+  pho10:[21.0306,105.8487], train:[21.0301,105.8437], spa:[21.0322,105.8476]
+};
+const ROAD=[P.busHN,[21.19,105.78],[21.31,105.6],[21.4,105.25],[21.7,104.9],[22.1,104.35],[22.42,103.99],P.sapa];
+const HL=[P.hotel,[20.94,106.32],[20.86,106.68],P.halong];
+
+const DAYS=[
+ {id:"d3",date:"12/3",dow:"목",iso:"2026-12-03",title:"출국",short:"출국",note:"잠실역에서 6200번 공항버스로 갑니다. 예약이 없는 버스라 한 대를 놓쳐도 되는 시각에 나갑니다. 기내에서 최대한 주무세요. 도착하면 잘 시간이 4~5시간뿐입니다.",rows:[
+  ["16:00","stay","잠실역 공항버스 정류장","5번 출구 쪽 잠실역.롯데월드 정류장(24715). 시내 마지막 정류장이라 네 자리가 없으면 다음 차를 탑니다","https://www.seoulairbus.com/ko/bus/6200"],
+  ["16:19","move","6200번 공항버스","예약 없이 타면서 결제합니다. 인천공항 T1까지 1시간 20분쯤, 퇴근길이라 더 걸릴 수 있습니다. 다음 차는 16:41, 17:06","https://www.seoulairbus.com/ko/bus/6200"],
+  ["17:45","stay","인천공항 T1 도착","출발 3시간 반 전. 전날 모바일 체크인을 했으면 셀프 백드롭에서 짐만 부칩니다. 저녁 식사. 전자담배는 베트남 반입 금지"],
+  ["21:20","move","인천 출발 (7C2201)","5시간 20분 비행"]]},
+ {id:"d4",date:"12/4",dow:"금",iso:"2026-12-04",title:"하롱베이 당일, 밤에 야시장",short:"하롱베이",note:"가장 긴 하루입니다. 투어에서 21시쯤 돌아옵니다. 야시장은 금요일인 이날만 갈 수 있으니, 피곤하면 30분만 걷고 들어가세요.",rows:[
+  ["00:40","stay","노이바이 공항 T2 도착","입국 심사 때 여권과 사전입국신고 QR(네 명 각자)을 보여 줍니다. 종이 입국카드는 없습니다. 짐을 찾고 입국장 ATM에서 900만 동을 뽑습니다"],
+  ["01:20","move","예약한 픽업 차량으로 숙소 이동","입국장으로 나와 A2 게이트 앞 14번 기둥에서 성함과 하노이 고스트 로고가 적힌 종이를 든 기사를 찾습니다. 상품 안내에 A1 게이트 3번 기둥이라고도 적혀 있어 11/30에 메신저로 물었습니다. 답을 확인하세요. 차량 정보는 1시간 전에 메신저로 옵니다. 구시가지까지 약 40분"],
+  ["02:00","rest","TrangTrang Luxury Hotel 체크인, 취침","15 Hàng Dầu. 02:00–02:30 도착 예상",gm("TrangTrang Luxury Hotel 15 Hang Dau Hanoi")],
+  ["07:00","move","로비에서 하롱베이 투어 픽업 대기","픽업은 07:00–08:30 사이이고 정확한 시각은 12/3 21시 이후에 옵니다. 조식은 07:00부터라 포장을 부탁해 두세요"],
+  ["11:30","stay","뚜언쩌우 선착장 도착, 승선",""],
+  ["12:00","see","크루즈 5시간 안팎","선상 뷔페 점심, 승솟 동굴, 항루언 카약이나 대나무배, 티톱섬"],
+  ["17:30","move","하롱 출발","차에서 휴식"],
+  ["21:00","eat","하노이 도착, 늦은 저녁","후기상 21시쯤 도착합니다. 퍼 10 리꾸옥스가 닫았으면 야시장 길거리 음식으로",gm("Pho 10 Ly Quoc Su Hanoi")],
+  ["21:40","see","주말 야시장 (항다오 거리)","금·토·일 18시부터 23시쯤까지. 빈손으로",gm("Hanoi Weekend Night Market Hang Dao")],
+  ["22:10","see","호안끼엠 호수 산책","야시장 남쪽 끝이 호수입니다. 주말에는 호수 둘레가 차 없는 거리가 됩니다",gm("Hoan Kiem Lake Hanoi")],
+  ["22:30","eat","콩카페 코코넛 커피","116 Cầu Gỗ 지점, 숙소에서 걸어서 3분. 닫는 시각은 확인하지 못했습니다",gm("Cong Caphe 116 Cau Go Hanoi")],
+  ["23:00","rest","숙소 취침","야시장과 호수가 모두 숙소에서 걸어서 5분 안입니다"]]},
+ {id:"d5",date:"12/5",dow:"토",iso:"2026-12-05",title:"사파로 이동, 모아나와 밤의 사파",short:"사파로",note:"08:30 버스라 숙소에는 15시쯤 들어갑니다. 버스 안에는 화장실이 없고 휴게소에 두 번 섭니다. 점심은 싸 가는 것이 안전합니다. 저녁에는 택시로 시내에 올라가 광장을 보고, 숙소 쪽으로 걸어 내려오며 야미 레스토랑에서 먹습니다.",rows:[
+  ["07:00","eat","호텔 조식","TrangTrang Luxury 조식은 07:00부터. 든든히 드세요. 버스 점심거리(반미, 빵, 바나나, 과자)와 물은 전날 밤이나 아침에 근처 편의점과 반미 가게에서 삽니다"],
+  ["07:50","stay","체크아웃, 사무소까지 걸어서","캐리어를 모두 가지고 나옵니다. 12/7 짐은 버스 사무소 옆 보관소에 맡기기로 했습니다"],
+  ["08:10","stay","HK Buslines 사무소 도착","70 Nguyễn Hữu Huân, 호텔에서 약 160m. 예약 내역을 보여 주고 좌석표를 받습니다",gm("HK Buslines Old Quarter 70 Nguyen Huu Huan Hanoi")],
+  ["08:30","move","캐빈버스 출발","아래층 1인실 4칸. 신발을 벗고 탑니다. 버스 안에 화장실이 없고 휴게소에 두 번 섭니다. 정차는 후기마다 10분에서 30분으로 달라 식사는 싸 간 것으로 하고, 휴게소에서는 화장실(1인 3,000동, 현금)과 간식만"],
+  ["14:15","stay","사파 HK Buslines 사무소 도착","732 Điện Biên Phủ, 사파 호수 북서쪽. 셔틀이 파오스까지 가는지 미리 물어보고, 안 되면 택시로 10분쯤"],
+  ["14:30","eat","과일 사기 (원하면)","저장하신 과일가게 HOA QUA THUONG KIEM 2, 030 Lương Định Của. 숙소 가는 택시를 잠깐 세워 방에서 먹을 과일을 삽니다",gm("HOA QUA THUONG KIEM 2 A.Beo Sa Pa")],
+  ["15:00","rest","Pao's Sapa Leisure Hotel 체크인","무엉호아 길. 트윈 1실과 더블 1실을 요청해 두었습니다",gm("Pao's Sapa Leisure Hotel Muong Hoa Sapa")],
+  ["15:40","see","모아나 사파","지도상 숙소 바로 근처라 걸어갑니다. 17시쯤 닫는다는 안내가 많습니다. 입장료 8만~9만 동에 음료 한 잔 포함, 현금",gm("Moana Sapa")],
+  ["17:10","move","택시로 시내","호텔 프런트에 부탁합니다. 5분쯤. 사파는 그랩이 거의 안 잡힙니다"],
+  ["17:20","see","스톤 교회, 선 플라자, 꺼우머이 거리","17시가 넘으면 어두워집니다. 모두 걸어서 5분 안. 호수는 내일 낮에 봅니다",gm("Sa Pa Stone Church")],
+  ["17:50","stay","마사지 017에 내일 예약","017 Đông Lợi, 교회에서 걸어서 2~3분. 12/6 16:20 네 명 90분을 예약하고 요금을 확인합니다",gm("MASSAGE 017 Đồng Lợi Sa Pa")],
+  ["18:10","see","토요일 밤 광장","야시장이 서는 날입니다. 추우면 20분만",gm("Sa Pa Stone Church")],
+  ["18:40","move","걸어서 야미 레스토랑으로","교회에서 무엉호아 길로 내리막 10~15분. 어둡거나 추우면 택시"],
+  ["18:50","eat","저녁, 사파 야미 레스토랑","41B Mường Hoa. 코코넛 치킨 커리, 소고기 스프링롤, 반쎄오. 1인 10만~20만 동. 22시까지. 붐비는 시간에는 음식이 늦게 나온다는 후기가 있습니다",gm("Yummy Restaurant 41B Muong Hoa Sa Pa")],
+  ["20:10","move","숙소로","야미와 파오스는 같은 무엉호아 길이고 직선으로 400m쯤입니다. 밤길이라 식당에 택시를 불러 달라고 하세요"],
+  ["20:30","rest","숙소 취침","내일 07:10 택시로 선 플라자. 자기 전에 12/6 예보를 보고 클룩에서 판시판 표 네 장(정상 푸니쿨라는 상행만)을 삽니다"]]},
+ {id:"d6",date:"12/6",dow:"일",iso:"2026-12-06",title:"판시판, 호수, 깟깟 마을, 마사지",short:"판시판",note:"숙소를 옮기지 않으니 짐은 방에 둡니다. 오전에 판시판, 점심은 호숫가 반꾸온 띠엔리, 호수를 걷고 오후에 깟깟 마을을 봅니다. 올라오는 길에 전망 카페에 들르고, 마사지로 다리를 푼 뒤 바로 옆 시카고 피자에서 저녁을 먹습니다. 낮에 숙소로 돌아가지 않는 일정이라, 피곤하면 깟깟 뒤에 숙소로 가서 쉬고 저녁만 다녀오세요.",rows:[
+  ["06:30","eat","숙소 조식","조식 시작 시각은 체크인 때 확인"],
+  ["07:10","move","택시로 선 플라자","전날 저녁에 프런트에 예약. 5분쯤"],
+  ["07:30","see","판시판","선 플라자에서 무엉호아 산악열차, 케이블카 15분, 정상 푸니쿨라. 자리는 선착순이라 일찍 줄을 서고, 산악열차는 왼쪽 창가에 앉습니다. 첫 차 시각은 전날 확인. 다녀오는 데 3시간 반~4시간 반. 정상은 0°C 안팎",gm("Sun World Fansipan Legend Sa Pa")],
+  ["12:00","eat","점심, 반꾸온 띠엔리","68B Thạch Sơn, 사파 호수 남쪽 끝. 선 플라자에서 걸어서 5~10분. 갓 찐 반꾸온, 쌀국수, 분짜. 한 접시 5만 동 안팎이라 모자라면 더 시킵니다",gm("Bánh cuốn Thiên Lý 68B Thạch Sơn Sa Pa")],
+  ["12:45","see","사파 호수 산책","식당에서 걸어서 3분. 호숫가를 20분쯤 걷습니다",gm("Sa Pa Lake")],
+  ["13:15","move","택시로 깟깟 마을","입구에 내리고, 아래쪽 출구에서 다시 타도록 시각을 정해 둡니다"],
+  ["13:25","see","깟깟 마을","내리막 돌계단 1시간 반쯤. 저장하신 깟깟 전망대와 무지개 미끄럼틀이 마을 안에 있습니다. 폭포까지 보고 올라올 때는 차로. 계단이 부담스러우면 깟깟 대신 타반 마을까지 차로 다녀옵니다",gm("Cat Cat Village Sa Pa")],
+  ["15:30","eat","비엣트레킹 커피 (원하면)","33 Hoàng Liên, 깟깟에서 시내로 올라오는 길. 계곡 전망 카페. 피곤하면 건너뛰고 바로 마사지로",gm("Viettrekking Coffee & Restaurant Sa Pa")],
+  ["16:20","rest","마사지 017, 90분","017 Đông Lợi. 구글 4.7(822), 07:30–23:30. 판시판과 깟깟 계단 뒤라 발과 다리 위주로. 전날 저녁에 예약해 둡니다",gm("MASSAGE 017 Đồng Lợi Sa Pa")],
+  ["18:00","eat","저녁, 시카고 피자","42 Phan Si Păng. 마사지 숍에서 걸어서 3~4분. 10:00–22:00. 양이 많아 넷이 피자 두 판에 파스타나 샐러드 하나면 됩니다",gm("Chicago Pizza Phan Si Pang Sa Pa")],
+  ["19:20","move","택시로 숙소","식당에 불러 달라고 하거나 길에서 잡습니다. 타기 전에 값을 정합니다"],
+  ["19:40","rest","짐 정리, 일찍 취침","내일 07:45 체크아웃. 프런트에 07:45 택시를 부탁하고, 버스에서 먹을 간식과 물을 챙겨 둡니다. 실내 수영장은 20시까지라 오늘은 쓰기 어렵습니다"]]},
+ {id:"d7",date:"12/7",dow:"월",iso:"2026-12-07",title:"하노이 하루, 밤에 공항",short:"하노이",note:"08:30 버스라 하노이에는 14:15쯤 닿습니다. 오후가 짧으니 버스가 늦으면 쩐꾸옥 사원과 서호 한 바퀴를 줄이세요. 기찻길, 서호 카페, 맥주 거리, 마사지 순으로 지킵니다.",rows:[
+  ["07:00","eat","숙소 조식","08:30 버스라 숙소에서 먹고 갑니다. 조식 시작 시각은 체크인 때 확인"],
+  ["07:45","stay","Pao's Sapa Leisure Hotel 체크아웃","택시로 HK Buslines 사파 사무소까지 10분쯤. 버스 회사 픽업이 온다면 호텔 앞에서 기다립니다"],
+  ["08:10","stay","HK Buslines 사파 사무소","732 Điện Biên Phủ. 예약 내역을 보여 주고 좌석표를 받습니다. 타기 전에 화장실을 다녀옵니다",gm("HK Buslines 732 Dien Bien Phu Sa Pa")],
+  ["08:30","move","사파 출발","HK Buslines 캐빈, 예약 완료. 화장실은 휴게소 두 번뿐입니다. 하노이 점심이 늦으니 간식을 챙기고, 산길이 흔들리니 멀미약은 타기 30분 전에"],
+  ["14:15","stay","하노이 도착, 캐리어 맡기기","HK Buslines 사무소(70 Nguyễn Hữu Huân)에서 내립니다. 도착 시각은 07:00, 08:00 편과 같은 5시간 45분으로 잡은 것입니다. 약 80m 거리의 Hanoi Luggage Storage(12B Hàng Thùng)에 캐리어 4개를 맡기고, 밤 10시 넘어 찾으러 온다고 말해 둡니다","https://www.google.com/maps/search/?api=1&query=Hanoi+Luggage+Storage&query_place_id=ChIJIaVfpn-rNTER7Xu2L8TJjkI"],
+  ["14:40","eat","점심, 분짜 34 (항탄)","Tuyết Bún Chả 34. 서호 가는 길목. 늦은 점심이라 재료가 떨어져 닫았을 수 있습니다. 그때는 하차 지점에서 걸어서 5분인 분짜 따로",gm("Tuyet Bun Cha 34 Hang Than Hanoi")],
+  ["15:25","see","쩐꾸옥 사원","서호 위 붉은 탑. 20분",gm("Tran Quoc Pagoda Hanoi")],
+  ["15:50","see","서호 한 바퀴","둘레 약 17km. 그랩 바이크 뒷자리나 그랩 카로 40~50분. 늦어졌으면 건너뛰고 바로 카페로"],
+  ["16:40","eat","서호 카페에서 일몰","꽝안 거리 호수 전망. 해는 17:15쯤 집니다",gm("Eastern and Oriental Tea House and Coffee Parlour Quang An Hanoi")],
+  ["17:30","move","그랩으로 구시가지","퇴근 시간이라 25~30분"],
+  ["18:00","eat","저녁, 퍼 10 리꾸옥스","기찻길에서 도보 10분. 가볍게",gm("Pho 10 Ly Quoc Su Hanoi")],
+  ["18:40","see","기찻길 카페","쩐푸 구간. 음료를 시키고 자리를 잡습니다. 열차 시각은 직원에게 확인",gm("Railway Tuan Cafe Hanoi Train Street")],
+  ["19:40","see","따히엔 맥주 거리, 호안끼엠 호수","기찻길에서 걸어서 15분. 맥주 한 잔과 호숫가 산책",gm("Ta Hien Beer Street Hanoi")],
+  ["20:40","rest","마사지 90분","끝나고 샤워",gm("Hanoi Spa Massage 17 Hang Hom")],
+  ["22:20","stay","Hanoi Luggage Storage에서 캐리어 찾기","마사지 숍에서 걸어서 12~15분이라 22:05에는 나옵니다. 구글 지도 영업시간은 23시까지이고, 문이 닫혀 있으면 왓츠앱으로 연락합니다. 예약한 공항 차량이 가게 앞으로 옵니다","https://www.google.com/maps/search/?api=1&query=Hanoi+Luggage+Storage&query_place_id=ChIJIaVfpn-rNTER7Xu2L8TJjkI"],
+  ["22:30","move","공항으로 출발","예약한 마이리얼트립 7인승이 보관소 앞으로 옵니다. 차량 정보는 1시간 전쯤 메신저로. 약 45분"],
+  ["23:15","stay","노이바이 공항 T2 도착","하노이 출발편은 제주항공 모바일 체크인이 안 돼 카운터에서 수속합니다. 마감은 출발 1시간 전(00:40). 남은 동 쓰기"]]},
+ {id:"d8",date:"12/8",dow:"화",iso:"2026-12-08",title:"귀국",short:"귀국",note:"",rows:[
+  ["01:40","move","하노이 출발 (7C2202)","4시간 25분 비행"],
+  ["08:05","stay","인천공항 T1 도착","잠실 방향 6200번은 T1 4A·4B 승차장. 공항에서는 매표소를 먼저 확인합니다"]]}
+];
+
+const FLOW=[
+ {id:"all",name:"전체",stops:[["노이바이 공항","12/4 00:40 도착, 12/8 01:40 출발",P.noibai],["하노이","12/3과 12/4 숙박, 12/7 오후",P.hotel],["하롱베이","12/4 당일",P.halong],["사파","12/5부터 12/7 아침까지",P.sapa]],lines:[[P.noibai,P.hotel],HL,ROAD],fit:[[20.75,103.6],[22.6,107.15]]},
+ {id:"d4",name:"12/4 하롱",stops:[["노이바이 공항","00:40 도착",P.noibai],["TrangTrang Luxury Hotel","02:00 취침, 07:00부터 픽업 대기",P.hotel],["하롱베이","12:00부터 크루즈",P.halong],["야시장과 호안끼엠 호수","21:40",P.market]],lines:[[P.noibai,P.hotel],HL],fit:[[20.8,105.6],[21.3,107.1]]},
+ {id:"d5",name:"12/5 사파로",stops:[["HK Buslines 사무소","08:30 출발",P.busHK],["사파 도착","14:15",P.hkSapa],["Pao's Sapa Leisure Hotel","15:00 체크인",P.paos],["모아나 사파","15:40",P.moana],["스톤 교회와 광장","17:20",P.sapa],["사파 야미 레스토랑","18:50 저녁",P.yummy]],lines:[ROAD,[P.sapa,P.paos,P.moana,P.sapa,P.yummy,P.paos]],fit:[[20.9,103.7],[22.5,106]]},
+ {id:"d6",name:"12/6 깟깟",stops:[["Pao's Sapa Leisure Hotel","07:10 출발",P.paos],["케이블카역","07:30 선 플라자에서 산악열차",P.cable],["판시판 정상","09:00–11:30",P.fansipan],["반꾸온 띠엔리","12:00 점심",P.thienly],["사파 호수","12:45",P.sapalake],["깟깟 마을","13:25",P.catcat],["비엣트레킹 커피","15:30",P.viet],["마사지 017","16:20",P.massage017],["시카고 피자","18:00 저녁",P.chicago],["숙소","19:40",P.paos]],lines:[[P.paos,P.sapa,P.cable,P.fansipan,P.cable,P.sapa,P.thienly,P.sapalake,P.sapa,P.catcat,P.viet,P.massage017,P.chicago,P.paos]],extra:[["카페 1600",P.cafe1600]],fit:[[22.285,103.765],[22.345,103.895]]},
+ {id:"d6b",name:"12/6 고개",stops:[["케이블카역","07:30 선 플라자에서 산악열차",P.cable],["판시판 정상","09:00–11:30",P.fansipan],["반꾸온 띠엔리","12:00 점심",P.thienly],["실버 폭포","14:00",P.silver],["헤븐 게이트, 오꾸이호 고개","14:40",P.heaven],["롱머이 유리다리","15:10–16:40",P.glass]],lines:[[P.sapa,P.cable,P.fansipan,P.cable,P.sapa,P.silver,P.heaven,P.glass]],fit:[[22.295,103.75],[22.378,103.85]]},
+ {id:"d7a",name:"12/7 이동",stops:[["사파","08:30 출발",P.sapa],["하노이","14:15 도착",P.busHK],["노이바이 공항","23:15",P.noibai]],lines:[ROAD.slice().reverse(),[P.lug,P.noibai]],fit:[[20.9,103.7],[22.5,106]]},
+ {id:"d7b",name:"12/7 하노이",stops:[["버스 하차, 보관소에 캐리어","14:15",P.lug],["분짜 34","14:40",P.buncha34],["쩐꾸옥 사원","15:25",P.tranquoc],["서호 한 바퀴, 카페","15:50–17:30",P.quangan],["쌀국수 저녁","18:00",P.pho10],["기찻길","18:40",P.train],["맥주 거리와 호수","19:40",P.beer],["마사지","20:40",P.spa],["보관소에서 캐리어","22:20",P.lug]],lines:[[P.busHK,P.lug,P.buncha34,P.tranquoc,P.quangan,P.pho10,P.train,P.beer,P.spa,P.lug]],fit:[[21.025,105.82],[21.068,105.862]]}
+];
+
+/* 일정의 돈과 이동. 키는 "날짜id|시각", 값은 [[종류, 설명]]. 종류: vnd 동 현금, usd 달러, card 카드, paid 결제 끝, app 호출 앱, booked 예약한 차량, tobook 미리 예약할 차량 */
+const PAYNAME={vnd:"동 현금",usd:"달러",card:"카드",paid:"결제 끝",app:"그랩·인드라이브",booked:"예약한 차량",tobook:"미리 예약할 차량"};
+const PAY={
+ "d3|16:19":[["card","교통카드 1인 17,000원, 네 명 68,000원. 현금도 같은 요금"]],
+ "d4|00:40":[["vnd","입국장 ATM에서 트래블 카드로 900만 동 인출. 한 번에 안 나오면 두 번에 나눠 뽑습니다"]],
+ "d4|01:20":[["booked","마이리얼트립 7인승, 결제 끝. 팁과 통행료 포함. A2 게이트 14번 기둥"],["app","차를 못 만나면 그랩 7인승"]],
+ "d4|02:00":[["card","숙박비 314,959원은 선결제 없이 호텔이 동으로 받습니다. 체크인 때 카드로 낼지 물어보세요"]],
+ "d4|07:00":[["paid","투어 요금"]],
+ "d4|12:00":[["vnd","배 위 음료, 스피드보트 같은 추가 옵션"],["usd","대나무배 뱃사공 팁 1인 1달러"]],
+ "d4|21:00":[["vnd","저녁. 퍼 10은 현금만(미쉐린 안내), 네 명 25만~45만 동"]],
+ "d4|21:40":[["vnd","야시장은 소액권으로"]],
+ "d4|22:30":[["vnd","카페 네 명 15만~25만 동. 카드가 된다는 자료가 있지만 지점마다 달라 현금도 준비"]],
+ "d5|08:30":[["paid","버스 요금"],["vnd","휴게소 화장실 1인 3,000동과 간식. 1만 동 이하 소액권"]],
+ "d5|14:15":[["tobook","버스 바우처 연락처로 파오스까지 셔틀 요청"],["vnd","셔틀이 안 되면 택시비"]],
+ "d5|14:30":[["vnd","과일"]],
+ "d5|15:40":[["vnd","입장료 1인 9만 동, 네 명 36만 동. 현금만"]],
+ "d5|17:10":[["tobook","체크인 때 프런트에 택시 부탁. 그랩은 거의 안 잡힘"],["vnd","택시비"]],
+ "d5|18:10":[["vnd","야시장은 소액권으로"]],
+ "d5|18:50":[["vnd","저녁 네 명 40만~80만 동. 카드로 내면 10%를 더 받는다는 후기가 있어 현금으로"]],
+ "d5|20:10":[["vnd","택시비"]],
+ "d6|07:10":[["tobook","전날 저녁 프런트에 07:10 택시 예약"],["vnd","택시비"]],
+ "d6|07:30":[["card","판시판 표. 클룩 네 명 245,600원, 전날 저녁에 카드 결제"],["vnd","매표소에서 사면 네 명 488만 동. 카드가 되는지는 현장 확인"]],
+ "d6|12:00":[["vnd","점심 네 명 20만~40만 동. 현금"]],
+ "d6|13:15":[["vnd","택시비"]],
+ "d6|13:25":[["vnd","입장료 1인 15만 동, 네 명 60만 동. 매표소는 현금"]],
+ "d6|15:30":[["vnd","택시비와 카페"]],
+ "d6|16:20":[["vnd","마사지 네 명 120만~200만 동과 팁 1인 5만 동. 요금과 카드 가능 여부는 전날 예약할 때 확인"]],
+ "d6|18:00":[["card","카드가 된다는 후기가 있습니다. 수수료가 붙는지 먼저 물어봅니다"],["vnd","안 되면 현금 네 명 50만~80만 동"]],
+ "d6|19:20":[["vnd","택시비"]],
+ "d7|07:45":[["tobook","전날 저녁 프런트에 07:45 택시 예약"],["paid","숙박비"],["vnd","택시비"]],
+ "d7|08:30":[["paid","버스 요금"],["vnd","휴게소 화장실 1인 3,000동과 간식"]],
+ "d7|14:15":[["vnd","보관료. 요금표가 공개되어 있지 않아 맡길 때 확인. 보통 가방 1개 5만~10만 동, 네 개 20만~40만 동"]],
+ "d7|14:40":[["app","분짜 34까지 그랩 7인승"],["vnd","분짜 34는 현금만(미쉐린 안내). 네 명 25만~40만 동"]],
+ "d7|15:25":[["app","쩐꾸옥 사원까지 그랩 7인승"]],
+ "d7|15:50":[["app","그랩 바이크 4대 또는 그랩 7인승. 결제는 앱에 연결한 카드"]],
+ "d7|16:40":[["vnd","카페 네 명 20만~40만 동. 카드 여부는 확인 못 함"]],
+ "d7|17:30":[["app","구시가지까지 그랩. 퇴근 시간이라 요금이 뛰면 인드라이브나 Xanh SM과 비교"]],
+ "d7|18:00":[["vnd","퍼 10은 현금만. 네 명 25만~45만 동"]],
+ "d7|18:40":[["vnd","기찻길 카페 네 명 16만~30만 동. 현금만이라는 자료가 있습니다"]],
+ "d7|19:40":[["vnd","길가 맥주는 현금. 15만~30만 동"]],
+ "d7|20:40":[["vnd","마사지 네 명 180만~280만 동과 팁 1인 5만~10만 동. 카드는 2~4% 수수료가 붙는 곳이 많아 남은 동을 여기서"]],
+ "d7|22:30":[["booked","마이리얼트립 7인승, 결제 끝(24,832원). 팁과 통행료 포함. 보관소 앞에서 탑승"],["app","차를 못 만나면 그랩 7인승"]],
+ "d7|23:15":[["vnd","남은 동은 공항에서 다 쓰기"]]
+};
+const payChips=(key,only)=>{const p=(PAY[key]||[]).filter(x=>!only||only.includes(x[0]));return p.length?'<div class="pays">'+p.map(x=>'<span class="pay p-'+x[0]+'"><b>'+PAYNAME[x[0]]+"</b>"+x[1]+"</span>").join("")+"</div>":"";};
+/* [id, 제목, 마감, 고르는 기준, [[선택지, 설명, 주소, 추천]]] */
+/* 이미 결제했거나 결제가 확정된 금액 (원). 비용 표의 실제 칸에 그대로 들어갑니다. */
+/* 각자 낸 항공권 (원) */
+const FLIGHT=[["이모님",470000],["성재",390000],["혜원",190000],["장모님",120000]];
+const PAID={"b-air":1170000,"b-hn":314959,"b-sapa":520580,"b-pick":30100,"b-hl":400900,"b-bus1":95540,"b-bus2":96404,"b-send":24832};
+/* 예약을 마친 항목의 id */
+const BOOKED={"t-air":1,"t-bus2":1,"t-lug":1,"t-card":1,"t-halong":1,"t-hn":1,"t-pickup":1,"t-bus1":1,"t-sapa":1};
+const TODO=[
+ ["t-card","카드와 달러 (준비 완료)","11/15 확인","토스 카드와 우리은행 트래블 카드가 있고, 달러는 230달러가 있습니다. 출발 전에 두 카드의 해외 ATM 출금 설정과 동(VND) 출금 수수료만 앱에서 확인하세요.",[
+   ["현금과 카드 쓰는 법 보기","도착 때 뽑을 금액, ATM 주의점","#money",1]]],
+ ["t-halong","하롱베이 투어 (예약 완료)","11/15 예약","마이리얼트립 한국어 하롱베이 당일 크루즈. 12/4, 네 명, 400,900원. 픽업은 호텔 로비 07:00–08:30. 여권 사진을 메신저로 보내고 픽업 장소를 알려야 합니다.",[
+   ["예약한 상품 페이지","예약 확인과 판매자 메신저는 마이리얼트립에서","https://experiences.myrealtrip.com/products/3888147",1],
+   ["투어 안내 보기","픽업, 코스, 취소 기한","#halong",0]]],
+ ["t-hn","하노이 숙소 2박, 방 2개 (예약 완료)","11/15 예약","TrangTrang Luxury Hotel, 15 Hàng Dầu. 12/3 체크인, 12/5 체크아웃, 방 2개, 314,959원(부킹닷컴). 조식 포함, 07:00–10:00. 부킹닷컴에서는 결제하지 않았고(선결제 없음, 마스터카드로 보증) 호텔이 동으로 받습니다. 11/15 호텔 메일로 예약 날짜는 확인됐고, 새벽 2시~2시 반 체크인이 되는지와 방을 노쇼로 풀지 말아 달라는 요청은 11/30에 호텔 메일(luxury@trangtranghotel.com)로 보냈고, 답을 기다리는 중입니다. 12/2까지 답이 없으면 왓츠앱 +84 832 262 425로 다시 묻습니다.",[
+   ["TrangTrang Luxury Hotel 예약 페이지","예약 확인과 호텔 메시지는 부킹닷컴에서",bkh("trangtrang-luxury"),1],
+   ["구글 지도에서 위치 보기","호수 북동쪽. HK Buslines 사무소까지 약 160m, Sapa Express 사무소까지 약 380m",gm("TrangTrang Luxury Hotel 15 Hang Dau Hanoi"),0]]],
+ ["t-pickup","공항에서 호텔, 새벽 픽업 (예약 완료)","11/15 예약","마이리얼트립 단독 차량 7인승, 30,100원. 12/4 새벽 00:40 노이바이 T2 도착편 7C2201에 맞춰 TrangTrang Luxury Hotel까지 갑니다. 기사 팁과 통행료 포함. 업체는 하노이 고스트. 입국장 A2 게이트 앞 14번 기둥에서 성함이 적힌 종이(하노이 고스트 로고)를 든 기사를 만납니다. 상품 안내 한 곳에는 A1 게이트 3번 기둥이라고 적혀 있습니다. 11/30에 메신저로 편명 7C2201, 도착 00:40, 네 명과 캐리어 4개, 호텔 주소(15 Hàng Dầu)를 보내고 만나는 곳을 물었습니다. 답을 기다리는 중입니다. 차량 정보는 이용 1시간 전에 메신저로 오고, 짐이 늦게 나와도 기사는 기다립니다. 기사는 영어와 한국어가 어렵습니다. 3일 전(12/1)까지만 무료 취소입니다.",[
+   ["예약한 상품 페이지","예약 확인과 판매자 메신저는 마이리얼트립에서","https://experiences.myrealtrip.com/products/3888153",1],
+   ["그랩으로 현장 호출","차를 못 만났을 때의 예비. 4인승 28만~42만 동, 7인승은 더 비쌉니다","",0]]],
+ ["t-bus1","하노이에서 사파, 캐빈버스 (예약 완료)","11/15 예약","NOL에서 HK Buslines VIP 캐빈, 12/5 08:30, 아래층 1인실 4장, 95,540원. 70 Nguyễn Hữu Huân 사무소에 08:10까지 걸어갑니다. 61cm 넘는 캐리어의 추가 요금을 문의하고, 사파 드롭 장소로 Pao's Sapa Leisure Hotel을 알리고, 셔틀이 거기까지 가는지 확인해야 합니다.",[
+   ["예약한 상품 페이지","예약 확인은 NOL 앱의 내 예약에서","https://tour.yanolja.com/tna/products/6801bfaf-7404-4330-bfa2-81f6bb49ea38",1],
+   ["사무소 위치","70 Nguyễn Hữu Huân. 호텔에서 약 160m",gm("HK Buslines Old Quarter 70 Nguyen Huu Huan Hanoi"),0]]],
+ ["t-sapa","사파 숙소 2박, 방 2개 (예약 완료)","11/15 예약","Pao's Sapa Leisure Hotel, 슈퍼 디럭스룸 2실, 12/5–12/7, 조식 포함, 520,580원(아고다). 11/28에 카드로 자동 결제되고 11/30 02:00 전까지 무료 취소입니다. 트윈 1실과 더블 1실을 요청했고 확정은 체크인 때입니다. 호텔에 난방, 조식 시작 시각, 12/7 07:45 택시를 물어보세요.",[
+   ["아고다 내 예약","예약 확인, 변경, 취소","https://www.agoda.com/ko-kr/account/bookings.html",1],
+   ["호텔 페이지","객실과 시설 안내","https://www.agoda.com/ko-kr/pao-s-sapa-leisure-hotel/hotel/sapa-vn.html",0],
+   ["구글 지도에서 위치 보기","무엉호아 길, 시내에서 1km",gm("Pao's Sapa Leisure Hotel Muong Hoa Sapa"),0]]],
+ ["t-car6","사파 택시와 차량 (12/5 저녁, 12/6)","12/5 도착해서","12/5 저녁 시내 왕복, 12/6 아침 선 플라자, 오후 깟깟 왕복, 밤에 숙소. 네 명이라 7인승이 편합니다. 요금은 조사하지 못했으니 탈 때마다 총액을 먼저 정하세요.",[
+   ["호텔 프런트에 대절 요청","전날 저녁에 행선지를 보여 주고 견적 받기","",1],
+   ["광장 주변 택시와 흥정","미터기 대신 왕복 총액으로","",0],
+   ["클룩에서 사파 차량 대절 검색","상품이 있는지 확인이 필요합니다","https://www.klook.com/ko/search/result/?query=sapa%20car",0]]],
+ ["t-fansipan","판시판 표 (12/6, 정상은 올라갈 때만)","12/5 저녁","산악열차와 케이블카는 왕복, 정상 푸니쿨라는 올라갈 때만 타고 내려올 때는 걷기로 했습니다. 표는 날짜만 정하고 시간은 정하지 않습니다. 좌석 지정도 없어 줄 선 순서대로 탑니다. 요금은 11/27에 본 성인 1인 기준입니다.",[
+   ["클룩, 12/5 저녁에 구매","산악열차 왕복 + 케이블카 왕복 + 정상 푸니쿨라 상행 61,400원, 네 명 245,600원. 옵션에서 피크레일 방향을 편도 레일(정상으로 상행)로 고릅니다. 취소 불가, 즉시 확정. 가장 빠른 날짜가 다음 날이라 당일 아침에는 살 수 없어 보입니다","https://www.klook.com/ko/activity/11904-fansipan-cable-car-ticket-transfers-sapa/",1],
+   ["선 플라자 매표소 (12/6 아침)","같은 구성 122만 동, 네 명 488만 동. 클룩보다 1인 4,000~5,000원쯤 비싸지만 아침 날씨를 보고 살 수 있습니다","",0],
+   ["내려올 때도 타고 싶어지면","정상 쪽 역에서 하행 표 15만 동. 현장에서 따로 살 수 있는지는 확인하지 못했습니다. 처음부터 왕복으로 사면 클룩 66,900원","https://www.klook.com/ko/activity/11904-fansipan-cable-car-ticket-transfers-sapa/",0],
+   ["마이리얼트립 QR 입장권","같은 구성 65,491원. 현장 요금과 거의 같습니다","https://experiences.myrealtrip.com/products/5541542",0],
+   ["클룩 와우 패스 (우선 탑승)","15,500원, 표와 별도. 줄을 건너뛰어 창가 자리를 잡기 쉽습니다. 취소 불가, 선 플라자에서 손목밴드로 교환","https://www.klook.com/ko/activity/11904-fansipan-cable-car-ticket-transfers-sapa/",0]]],
+ ["t-bus2","사파에서 하노이 버스 (예약 완료)","11/17 예약","NOL에서 HK Buslines VIP 캐빈 12/7 08:30, 4장, 96,404원(2,000원 할인). 하노이에는 14:15쯤 닿습니다. 732 Điện Biên Phủ 사무소에서 타고 하노이 70 Nguyễn Hữu Huân 사무소에서 내립니다. 바우처 연락처로 아래층 4자리 확정과 파오스 픽업을 물어보세요. 픽업이 안 되면 택시로 10분쯤이고 출발 20분 전까지 갑니다. 아래는 예약 전에 비교한 선택지입니다.",[
+   ["HK Buslines VIP 캐빈 07:00 (NOL)","갈 때와 같은 버스. 아래층 1인실 정가 30,212원, 최대할인가 24,635원. 732 Điện Biên Phủ 출발, 12:45에 70 Nguyễn Hữu Huân 도착. 내리는 곳은 호텔이 아니라 사무소로 고릅니다(짐 보관소까지 약 80m). 옵션 이름은 사파 - 하노이 올드 쿼터 · 22인승 침대 버스","https://tour.yanolja.com/tna/products/6801bfaf-7404-4330-bfa2-81f6bb49ea38",1],
+   ["HK Buslines VIP 캐빈 07:00 (Vexere)","좌석을 직접 고릅니다. 45만 동부터, 아래층 1인실은 갈 때 52만 동이었습니다","https://vexere.com/en-US/bus-ticket-booking-from-sa-pa-lao-cai-to-ha-noi-2424t1241.html?date=07-12-2026",0],
+   ["HK Buslines VIP 캐빈 08:00","13:45 도착. 한 시간 더 자는 대신 하노이 오후가 줄어듭니다. NOL과 Vexere에 모두 있습니다","https://vexere.com/en-US/bus-ticket-booking-from-sa-pa-lao-cai-to-ha-noi-2424t1241.html?date=07-12-2026",0],
+   ["Sapa Express 좌석 리무진 07:30","46만 동(공식 사이트 16달러). 13:30에 204 Trần Quang Khải 도착. 눕는 캐빈이 아니라 좌석입니다","https://sapaexpress.com/en/bus-schedule.html",0],
+   ["HK Buslines 좌석 리무진 07:30","38만 동. 12:45에 70 Nguyễn Hữu Huân 도착","https://vexere.com/en-US/bus-ticket-booking-from-sa-pa-lao-cai-to-ha-noi-2424t1241.html?date=07-12-2026",0]]],
+ ["t-lug","마지막 날 짐 (12/7, 정함)","12/7 맡길 때","HK Buslines 사무소에서 내려 바로 옆 보관소에 캐리어 4개를 맡깁니다. 요금과 밤 10시 20분에 찾을 수 있는지는 맡길 때 확인합니다.",[
+   ["Hanoi Luggage Storage","12B Hàng Thùng. 사무소에서 약 80m. 구글 4.7 (46), 06:00–23:00","https://www.google.com/maps/search/?api=1&query=Hanoi+Luggage+Storage&query_place_id=ChIJIaVfpn-rNTER7Xu2L8TJjkI",1],
+   ["12/3–5에 묵은 호텔에 반나절 보관","대안. 보통 무료. 12/5 체크아웃 때 미리 부탁","#luggage",0],
+   ["라비엔 스파에 보관","짐 보관과 샤워 무료. 보관 시간을 예약 때 알림","https://experiences.myrealtrip.com/products/4973424",0],
+   ["Bounce 유료 보관소","가방 1개 하루 2~6달러","https://bounce.com/luggage-storage/hanoi",0],
+   ["마이리얼트립 캐리어 공항 배송","시내에서 공항으로 먼저 보냄","https://www.myrealtrip.com/offers/36676",0]]],
+ ["t-lake","서호 한 바퀴 (12/7 15:50)","12/7 현장","한국에서 받은 국제면허가 베트남에서 인정되는지 확인하지 못했습니다. 단속 사례가 있어 직접 운전은 권하지 않습니다.",[
+   ["그랩 바이크 뒷자리","기사가 운전. 한 사람에 한 대씩 호출","",1],
+   ["그랩 카로 드라이브","네 명이 한 차로. 7인승을 부르고 행선지를 호수 반대편 카페로","",0],
+   ["클룩 하노이 스쿠터 투어 검색","가이드가 운전하는 투어","https://www.klook.com/ko/search/result/?query=hanoi%20vespa",0]]],
+ ["t-spa","마사지 90분 4인 (12/7 20:40)","12/5까지","22:10까지 끝나야 합니다. 샤워가 되는지 먼저 묻습니다.",[
+   ["Hanoi Spa - Massage","구글 5.0 (5,414). 17 Hàng Hòm, 새벽 1시까지",gm("Hanoi Spa Massage 17 Hang Hom"),1],
+   ["Hanoi Old Quarter Spa","구글 4.9 (3,078). 18 Hàng Mành",gm("Hanoi Old Quarter Spa 18 Hang Manh"),0],
+   ["욜로 스파","구글 4.8 (1,563). 한글 이름 등록",gm("Hanoi Massage Yolo Spa"),0],
+   ["라비엔 스파","마지막 예약이 21:00이라 60분 코스만 가능","https://experiences.myrealtrip.com/products/4973424",0]]],
+ ["t-air","시내에서 공항, 샌딩 (예약 완료)","12/1 예약","마이리얼트립 단독 차량 7인승, 24,832원(25,600원에서 3% 쿠폰). 성재 삼성 마스터카드 일시불로 12/1에 결제했습니다. 12/7 22:30 Hanoi Luggage Storage(12B Hàng Thùng) 앞에서 타고, 편명 7C2202(12/8 01:40 출발)와 네 명, 캐리어 4개를 요청 사항에 적었습니다. 업체는 공항 픽업과 같은 하노이 고스트입니다. 차량 정보와 기사 연락처는 이용 전에 메신저로 옵니다. 공항 픽업(30,100원)보다 싼 것은 픽업이 도착장에서 기다리는 비용을 더 받기 때문이고, 팁과 통행료 포함 조건은 같습니다.",[
+   ["예약 내역과 판매자 메신저","마이리얼트립 내 예약에서","https://www.myrealtrip.com/reservations",1],
+   ["차를 못 만났을 때","그랩 7인승을 그 자리에서 호출. 4인승 기준 28만~42만 동이고 7인승은 더 비쌉니다","",0]]],
+ ["t-sim","eSIM과 여행자보험","12/2까지","네 명 모두. 그랩과 지도에 데이터가 필요합니다.",[]],
+ ["t-checkin","제주항공 모바일 체크인 (12/2 21:20부터)","12/2 21:20","갈 때 7C2201만 됩니다. 출발 24시간 전부터 1시간 30분 전까지. 네 분 표가 예약번호 여러 개로 나뉘어 있어도, 성재 님 휴대폰 한 대로 예약번호마다 조회해서 차례로 하면 됩니다. 알림톡을 기다릴 필요는 없습니다. 미리 모을 것: 각 예약번호(6자리)와 여권 영문 이름, 여권 정보. 자리를 붙이려면 같은 시각에 이어서 하세요. 하노이 출발 7C2202는 모바일 체크인이 안 돼 공항 카운터에서 합니다.",[
+   ["제주항공 모바일 탑승권","비회원은 예약번호, 탑승일, 영문 성과 이름으로 조회. 같은 예약에 여러 명이면 이름을 추가","https://wcc.jejuair.net/ko/ibe/checkin/viewCheckin.do",1],
+   ["트립닷컴 예약 (성재)","항공사 예약번호(6자리)는 트립닷컴 앱의 예약 상세에 있습니다. 갈 때와 올 때 번호가 다릅니다","https://kr.trip.com/",0]]],
+ ["t-entry","베트남 사전입국신고 PAI (12/2~12/3)","12/3 출발 전","한국인은 45일 무비자라 e비자는 필요 없습니다. 여권은 입국일 기준 6개월 넘게 남아야 하고 돌아오는 항공권이 있어야 합니다. 사전입국신고는 정부 발표로는 의무가 아니지만 노이바이 입국자는 작성하라는 안내가 있어 해 두는 편이 안전합니다. 무료이고 도착 72시간 전부터 씁니다. 여권 정보, 무비자, 편명 7C2201, 숙소 TrangTrang Luxury Hotel(15 Hàng Dầu)을 넣고 한 사람당 QR 하나를 받아 저장합니다. 돈을 받는 비슷한 사이트가 있으니 주소를 직접 입력하세요. 건강신고와 종이 입국카드는 없습니다. 1인 5,000달러 넘는 현금은 세관 신고 대상이고, 전자담배는 반입 금지입니다.",[
+   ["베트남 출입국관리국 사전입국신고","공식 사이트, 무료","https://prearrival.immigration.gov.vn/",1],
+   ["한국 귀국 때","증상이 없으면 Q-CODE 없이 들어옵니다. 면세 한도 1인 800달러, 넘으면 여행자 세관신고 앱으로 신고","https://m.customs.go.kr/tms/",0]]],
+ ["t-train","기찻길 카페에 열차 시각 문의","12/7 낮","글마다 시각이 달라 당일 확인이 필요합니다.",[
+   ["Railway Tuan Cafe","구글 4.9 (2,847). 구글 지도 채팅으로 문의",gm("Railway Tuan Cafe Hanoi Train Street"),1]]]
+];
+const PACK=[
+ ["p-bag","사파에서 메고 다닐 작은 배낭","캐리어는 사파 숙소에 두고 다닙니다"],
+ ["p-coat","경량 패딩과 바람막이","사파 저녁과 판시판용"],
+ ["p-glove","장갑, 비니, 핫팩","판시판 정상은 0°C 안팎에 강풍"],
+ ["p-shoes","미끄럽지 않은 운동화","깟깟 돌계단, 비 오면 진흙"],
+ ["p-pill","멀미약","라오까이에서 사파까지 굽잇길 30km, 왕복 두 번. 타기 30분 전에"],
+ ["p-snack","버스 점심거리와 간식","반미나 빵, 바나나, 견과, 과자. 국물이나 냄새 센 음식은 휴게소에서. 물은 자리마다 한 병 나옵니다"],
+ ["p-tissue","휴지, 물티슈, 1만 동 이하 소액권","휴게소 화장실이 1인 3,000동이고 휴지가 없을 수 있습니다"],
+ ["p-sleep","목베개, 귀마개, 안대","버스 6시간과 비행기"],
+ ["p-socks","갈아 신을 양말","캐빈버스는 신발을 벗고 탑니다"],
+ ["p-tumbler","텀블러","하롱베이 항구는 일회용 페트병 반입 제한"],
+ ["p-usd","100달러 신권, 1달러 지폐 10장","접히지 않은 깨끗한 지폐"],
+ ["p-card","트래블 카드, 예비 신용카드","서로 다른 가방에 나눠 넣기"],
+ ["p-passport","여권 (유효기간 6개월 이상)","한국 여권은 45일 무비자. 사전입국신고 QR 네 장과 돌아오는 항공권 화면도 저장"],
+ ["p-charger","보조배터리, 충전 케이블","버스 USB가 안 되는 날이 있습니다"],
+ ["p-swim","수건, 여벌 옷","카약을 타면 젖습니다"]
+];
+
+const BUD=[
+ ["b-air","항공권 (제주항공 왕복)","이모님 47만, 성재 39만, 혜원 19만, 장모님 12만 원",117,117],
+ ["b-hn","하노이 숙소 2박, 방 2개","예약 완료, 결제는 호텔에서 동으로. TrangTrang Luxury Hotel 314,959원",31.5,31.5],
+ ["b-sapa","사파 숙소 2박, 방 2개","예약 완료. Pao's Sapa Leisure Hotel 520,580원",52.1,52.1],
+ ["b-pick","공항 새벽 픽업","예약 완료. 마이리얼트립 7인승 30,100원",3,3],
+ ["b-hl","하롱베이 투어","예약 완료. 한국어 당일 크루즈 400,900원",40.1,40.1],
+ ["b-bus1","하노이에서 사파 캐빈버스","예약 완료. HK Buslines 아래층 1인실 4장 95,540원",9.6,9.6],
+ ["b-bus2","사파에서 하노이 버스","예약 완료. HK Buslines 캐빈 12/7 08:30, 4장 96,404원",9.6,9.6],
+ ["b-fan","판시판","산악열차와 케이블카 왕복, 정상 푸니쿨라 상행. 클룩 1인 61,400원, 현장 122만 동. 내려올 때도 타면 네 명 60만 동 추가",24.6,29.6],
+ ["b-fee","깟깟, 타반, 유리다리 입장료","깟깟 1인 15만 동 안팎 등",4,12],
+ ["b-taxi","사파 택시","추정, 7인승으로 깟깟과 타반 또는 오꾸이호 대절",5,10],
+ ["b-food","식비와 카페 4일","추정, 한 끼 1인 15만~30만 동",29,59],
+ ["b-grab","하노이 그랩 (12/7)","추정, 7인승 4회",3,5],
+ ["b-spa","마사지 90분 4인","라비엔 60분 20,800원부터 기준",10.7,24],
+ ["b-send","공항 샌딩","예약 완료. 마이리얼트립 7인승 24,832원, 성재 삼성 마스터카드",2.5,2.5],
+ ["b-icn","잠실역–인천공항 6200번","1인 17,000원. 갈 때 네 명 68,000원, 올 때도 타면 두 배",6.8,13.6],
+ ["b-etc","eSIM, 여행자보험, 팁","추정",5,12]
+];
+
+/* [판정, 이름, 원어, 언제, 이유, 지도 검색어] */
+const SAPA=[
+ ["넣음","판시판","Fansipan","12/6 07:30","이번 사파의 중심입니다. 표는 날씨를 보고 당일에.","Sun World Fansipan Legend Sa Pa"],
+ ["넣음","선 플라자","Sun Plaza","12/5 저녁, 12/6 아침","판시판 가는 산악열차가 이 건물에서 출발합니다. 저녁 산책 때 외관, 아침에 탑승.","Sun Plaza Sa Pa"],
+ ["넣음","무엉호아 산악열차","Mường Hoa Mountain Train","12/6 07:30","선 플라자에서 케이블카역까지 가는 푸니쿨라입니다. 판시판 표와 함께 삽니다.","Muong Hoa funicular Sa Pa"],
+ ["넣음","깟깟 마을","Cát Cát","12/6 13:40","도착일은 15시에야 숙소에 들어가 시간이 모자랍니다. 다음 날 오후로 옮겼습니다.","Cat Cat Village Sa Pa"],
+ ["시간이 되면","비엣트레킹 커피","Viettrekking Coffee","12/6 깟깟에서 올라오는 길","깟깟 길 위에 있습니다. 전망 숙소에 일찍 들어가려면 건너뜁니다.","Viettrekking Coffee & Restaurant Sa Pa"],
+ ["넣음","스톤 교회, 사파 호수, 밤의 사파 타운","Sa Pa town","12/5와 12/6 저녁","모두 걸어서 10분 안이라 저녁 산책으로 묶었습니다.","Sa Pa Stone Church"],
+ ["넣음","모아나 사파, 모아나 커피","Moana Sapa","12/5 15:40","숙소 바로 근처라 도착한 날 해 지기 전에 걸어서 다녀옵니다. 카페가 안에 있습니다.","Moana Sapa"],
+ ["시간이 되면","카페 1600 또는 베스트 뷰 사파","Cafe 1600, Best View Sa Pa","일정에서 뺌","숙소와 같은 무엉호아 길 위의 전망 카페입니다. 차로 5분.","Cafe 1600 Sapa Cloud Hunting Cafe"],
+ ["깟깟 대신","무엉호아 밸리, 라오차이, 타반","Mường Hoa, Lao Chải, Tả Van","12/6 오후","깟깟의 계단이 부담스러우면 차로 계곡을 다녀옵니다. 둘 다 하기에는 오후가 짧습니다. 무엉호아 계곡은 숙소 방에서도 보입니다.","Ta Van Village Sa Pa"],
+ ["맑은 날 대안","오꾸이호 패스, 헤븐 게이트, 실버 폭포","Ô Quy Hồ, Heaven Gate, Thác Bạc","12/6 오후, 깟깟 대신","깟깟과 반대 방향이라 같은 오후에 둘 다는 어렵습니다. 안개가 끼면 아무것도 안 보입니다.","Sapa Heaven Gate"],
+ ["맑은 날 대안","롱머이 글래스브릿지","Rồng Mây","고개 방향을 고른 경우","고개 너머에 있고 1시간 반쯤 걸립니다. 깟깟을 가면 뺍니다.","Rong May Glass Bridge"],
+ ["뺌","사랑 폭포","Love Waterfall","","숲길을 걸어 들어가야 하고 실버 폭포와 성격이 겹칩니다.","Love Waterfall Sa Pa"],
+ ["뺌","함롱산","Hàm Rồng","","계단을 1시간 넘게 오릅니다. 전망은 판시판, 모아나와 겹칩니다.","Ham Rong Mountain Sa Pa"],
+ ["뺌","빌 드 몽 마운틴 리조트","Ville De Mont","","구경할 곳이 아니라 숙소입니다. 12/6에 부킹닷컴 판매가 없었고, 숙소는 파오스로 정했습니다.","Ville De Mont Mountain Resort Sapa"],
+ ["뺌","록 가든 홈스테이","Rock Garden Homestay","","타반 북쪽 언덕의 숙소입니다. 시내 숙소를 권해서 뺐습니다.","Rock Garden Homestay Sapa"]
+];
+
+const PL=[
+ ["sapa","사파 야미 레스토랑","Yummy Restaurant","4.7","1,743","12/5 저녁","직접 고르신 곳. 41B Mường Hoa, 숙소와 같은 길. 코코넛 치킨 커리, 소고기 스프링롤, 반쎄오. 08:00–22:00, 1인 10만~20만 동.","Yummy Restaurant 41B Muong Hoa Sa Pa",1],
+ ["sapa","반꾸온 띠엔리","Bánh cuốn Thiên Lý","4.7","197","12/6 점심","직접 고르신 곳. 68B Thạch Sơn. 반꾸온, 쌀국수, 분짜. 한 접시 5만 동 안팎. 종일 영업으로 올라 있지만 점심에 여는지는 확인하지 못했습니다.","Bánh cuốn Thiên Lý 68B Thạch Sơn Sa Pa",0],
+ ["sapa","시카고 피자","Chicago Pizza","4.9","7,070","12/6 저녁","직접 고르신 곳. 42 Phan Si Păng, 마사지 017에서 약 200m. 10:00–22:00. 얇은 피자와 시카고식 두꺼운 피자, 파스타. 양이 많습니다.","Chicago Pizza Phan Si Pang Sa Pa",0],
+ ["sapa","굿모닝 베트남","Good Morning Vietnam","4.5","2,356","띠엔리가 닫았을 때","코코넛 커리와 분짜. 깟깟 가는 길목.","Good Morning Vietnam 63B Fansipan Sa Pa",1],
+ ["sapa","르 게코","Le Gecko Café","4.7","3,513","후보","브런치, 디저트, 커피. 2층 창가 자리.","Le Gecko Cafe Sa Pa",1],
+ ["sapa","메리 키친","Merry Kitchen Sapa","4.9","779","12/6 점심 대안","베트남 가정식. 리뷰 수는 적지만 점수가 가장 높습니다.","Merry Kitchen Sapa Restaurant",0],
+ ["sapa","리틀 사파","Little Sapa","","","12/6 점심 대안","골목 안, 메뉴가 많고 저렴합니다. 트립어드바이저 4.9.","Little Sapa Restaurant Sa Pa",1],
+ ["sapa","비엣트레킹 커피","Viettrekking Coffee","","","12/6 15:30","직접 고르신 곳. 깟깟 가는 길의 계곡 전망 카페.","Viettrekking Coffee & Restaurant Sa Pa",0],
+ ["sapa","마사지 017","MASSAGE 017 Đồng Lợi","4.7","822","12/6 16:20","저장하신 곳. 017 Đông Lợi, 교회에서 걸어서 2~3분. 07:30–23:30. 요금은 확인하지 못했습니다.","MASSAGE 017 Đồng Lợi Sa Pa",0],
+ ["sapa","스트리트 피자","Street Pizza Restaurant","4.9","4,423","시카고 피자 대안","저장하신 곳. 025 Cầu Mây, 마사지 017에서 약 70m. 09:30부터, 1인 10만~30만 동.","Street Pizza Restaurant 025 Cau May Sa Pa",0],
+ ["sapa","티엠짜 메르","Tiệm Trà Mer – Café & Bistro","4.9","192","후보","저장하신 곳. 433 Điện Biên Phủ, 호수에서 동쪽으로 800m. 08:00–22:30. 차와 케이크.","Tiệm Trà Mer Café Bistro 433 Điện Biên Phủ Sa Pa",0],
+ ["sapa","버섯 전골 사파","Nhà Hàng Lẩu Nấm SaPa","4.8","677","후보","저장하신 곳. 496 Điện Biên Phủ, 호수 북동쪽. 버섯 전골, 1인 20만~30만 동. 09:00부터.","Nhà Hàng Lẩu Nấm SaPa 496 Điện Biên Phủ",0],
+ ["sapa","퍼 박하 리엔민꽌","Phở Bắc Hà - Liên Minh Quán","4.8","199","후보","저장하신 곳. 243 Điện Biên Phủ, 시내에서 북동쪽으로 2km. 쌀국수, 05:00부터.","Phở Bắc Hà Liên Minh Quán 243 Điện Biên Phủ Sa Pa",0],
+ ["sapa","과일가게 A.Beo","HOA QUA THUONG KIEM 2","4.5","196","12/5 14:30","저장하신 곳. 030 Lương Định Của. 07:00부터.","HOA QUA THUONG KIEM 2 A.Beo Sa Pa",0],
+ ["sapa","카페 1600","Cafe 1600, Sapa Cloud Hunting Cafe","","","후보","직접 고르신 곳. 타반 가는 길, 시내에서 2km.","Cafe 1600 Sapa Cloud Hunting Cafe",0],
+ ["sapa","베스트 뷰 사파","Best View Sa Pa","","","카페 1600 대안","직접 고르신 곳. 타반 가는 길, 시내에서 4km.","Best View Sa Pa",0],
+ ["hanoi","분짜 34 (항탄)","Tuyết Bún Chả 34","4.2","672","12/7 점심","직접 고르신 곳. 34 Hàng Than, 서호 가는 길목. 08:30에 엽니다.","Tuyet Bun Cha 34 Hang Than Hanoi",0],
+ ["hanoi","분짜 74 항꽛","Bún chả 74 Hàng Quạt","4.3","833","12/7 점심 대안","직접 고르신 곳. 호안끼엠 서쪽 골목, 09:00에 엽니다. 닫는 시각은 확인하지 못했습니다.","Bun cha 74 Hang Quat Hanoi",0],
+ ["hanoi","분짜 따","Bun Cha Ta Hanoi","4.4","5,404","두 곳이 닫았을 때","버스 하차 지점에서 도보 5분. 분짜와 넴.","Bun Cha Ta Hanoi 21 Nguyen Huu Huan",0],
+ ["hanoi","콩카페 꺼우고점","Cộng Cà Phê","4.1","2,671","12/4 밤","코코넛 커피. 116 Cầu Gỗ, 야시장과 맥주 거리 옆. 23:30까지.","Cong Caphe 116 Cau Go Hanoi",1],
+ ["hanoi","콩카페 쩐푸점","Cộng Cà Phê","4.4","100","12/7 기찻길 전","코코넛 커피. 5 Trần Phú, 기찻길 입구 근처.","Cong Caphe 5 Tran Phu Hanoi",0],
+ ["hanoi","따히엔 맥주 거리","Phố bia Tạ Hiện","4.1","420","12/7 19:40","길가 낮은 의자에서 생맥주. 호안끼엠 호수까지 걸어서 5분.","Ta Hien Beer Street Hanoi",0],
+ ["hanoi","퍼 10 리꾸옥스","Phở 10 Lý Quốc Sư","4.1","12,531","12/7 저녁","소고기 쌀국수. 기찻길에서 도보 10분. 줄이 길 수 있습니다.","Pho 10 Ly Quoc Su Hanoi",0],
+ ["hanoi","반미 25","Bánh Mì 25","4.5","17,943","12/4 아침 포장","구시가지 반미. 투어 픽업 전 아침거리.","Banh Mi 25 Hanoi",0],
+ ["hanoi","짜까 탕롱","Chả Cá Thăng Long","4.6","649","시간이 남으면","하노이식 가물치 튀김 전골.","Cha Ca Thang Long Hanoi",0],
+ ["west","이스턴 앤 오리엔탈 티하우스","Eastern & Oriental Tea House","4.4","1,000 이상","12/7 16:40","꽝안 거리. 예전 주소는 26번지이고 최근 자료에는 46번지로 나와 지도 링크로 찾으세요. 호수가 내려다보이는 2층 찻집.","Eastern and Oriental Tea House and Coffee Parlour 26 Quang An Hanoi",0],
+ ["west","스노우 비치 카페","SNOW BEACH CAFE","4.5","288","대안","3 Quảng Bá. 구글 지도에 한글 이름으로 등록되어 있습니다.","SNOW BEACH CAFE Quang Ba Hanoi",1],
+ ["west","라비 커피 앤 다이닝","LAVIE Coffee & Dining","4.9","115","대안","76 Quảng An. 리뷰 수가 적습니다.","LAVIE Coffee & Dining 76 Quang An Hanoi",0],
+ ["west","돔 카페","Dom cafe","4.4","135","대안","104 Quảng An. 23:30까지 영업.","Dom cafe 104 Quang An Hanoi",0],
+ ["west","쩐꾸옥 사원","Chùa Trấn Quốc","4.4","47,912","12/7 15:25","서호 위 붉은 탑이 있는 오래된 사원. 카페 가기 전 20~30분.","Tran Quoc Pagoda Hanoi",0],
+ ["train","레일웨이 뚜안 카페","Railway Tuan Cafe","4.9","2,847","12/7 18:45","기찻길 카페 중 리뷰가 가장 많습니다. 음료 한 잔이 자릿값.","Railway Tuan Cafe Hanoi Train Street",0],
+ ["train","28 트레인 스트리트","28 Train Street Cafe & Bistro","4.7","813","대안","식사 메뉴도 있는 카페.","28 Train Street Cafe Bistro Hanoi",0],
+ ["train","트레인 스트리트 하노이 커피","Train Street Hanoi coffee","4.9","341","대안","2 Trần Phú 입구 쪽.","Train Street Hanoi coffee 2 Tran Phu",0],
+ ["spa","하노이 스파 마사지","Hanoi Spa - Massage","5.0","5,414","12/7 20:00 후보","17 Hàng Hòm. 새벽 1시까지 영업. 짐 보관과 샤워는 문의 필요.","Hanoi Spa Massage 17 Hang Hom",0],
+ ["spa","하노이 올드쿼터 스파","Hanoi Old Quarter Spa","4.9","3,078","후보","18 Hàng Mành. 짐 보관과 샤워는 문의 필요.","Hanoi Old Quarter Spa 18 Hang Manh",0],
+ ["spa","욜로 스파","Yolo Spa","4.8","1,563","후보","구글 지도에 한글 이름 등록. 짐 보관과 샤워는 문의 필요.","Hanoi Massage Yolo Spa",1],
+ ["spa","라비엔 스파","La Vien Spa","","","후보","짐 보관과 샤워 무료 포함. 09:30–22:00, 마지막 예약 21:00, 당일 예약 불가. 20,800원부터.","La Vien Spa Hanoi",1,"https://experiences.myrealtrip.com/products/4973424"]
+];
+const PCAT=[["sapa","사파 식당"],["hanoi","하노이 식사"],["west","서호 카페"],["train","기찻길 카페"],["spa","마사지"]];
+
+let started=false,map,mapLayer,nowKey=null;
+const pad=n=>String(n).padStart(2,"0");
+function start(){
+  if(started)return;started=true;
+  const now=new Date(),iso=now.getFullYear()+"-"+pad(now.getMonth()+1)+"-"+pad(now.getDate());
+  const today=DAYS.find(d=>d.iso===iso);
+
+  DAYS.forEach(d=>{const b=el("button",d.iso===iso?"today":null,d.date+" "+d.dow+"<span>"+d.short+"</span>");b.type="button";b.dataset.id=d.id;b.addEventListener("click",()=>showDay(d.id));$("dayTabs").appendChild(b);});
+  nextUp(now);
+  showDay((today||DAYS[1]).id);
+
+  checklist("todoList",TODO,true);checklist("packList",PACK,false);nextUp(now);
+  $("payToggle").checked=payOn;
+  $("payToggle").addEventListener("change",e=>{payOn=e.target.checked;store.set("sapa-pay",payOn);if(curDay)showDay(curDay);});
+  $("payRows").innerHTML=DAYS.map(d=>d.rows.map(r=>{const c=payChips(d.id+"|"+r[0],["vnd","usd"]);return c?"<tr><th>"+d.date+" "+d.dow+'</th><td class="num">'+r[0]+"</td><td>"+r[2]+"</td><td>"+c+"</td></tr>":"";}).join("")).join("");
+
+  const act=store.get("sapa-budget",{});
+  BUD.forEach(r=>{const tr=el("tr");
+    const paid=PAID[r[0]];
+    tr.innerHTML="<th>"+r[1]+'</th><td class="sub">'+r[2]+'</td><td class="r">'+(r[3]==null?"":r[3]===r[4]?r[3]:r[3]+" ~ "+r[4])+'</td><td class="r">'+(paid?'<b class="num">'+fmt(paid/1e4)+'</b>':'<input type="number" inputmode="decimal" min="0" step="0.1" id="in-'+r[0]+'" aria-label="'+r[1]+' 실제 금액, 만 원" value="'+(act[r[0]]??"")+'">')+'</td>';
+    $("budgetRows").appendChild(tr);});
+  $("budgetRows").addEventListener("input",sumBudget);sumBudget();
+  $("cvVnd").addEventListener("input",conv);conv();
+
+  SAPA.forEach(s=>$("sapaList").appendChild(el("li",s[0]==="뺌"?"out":null,'<div class="name">'+s[1]+" <span>"+s[2]+'</span></div><div class="meta"><b>'+s[0]+"</b>"+(s[3]?", "+s[3]:"")+'</div><div class="desc">'+s[4]+'</div><div class="act"><a class="btn" target="_blank" rel="noopener" href="'+gm(s[5])+'">구글 지도</a></div>')));
+
+  PCAT.forEach(c=>{const b=el("button",null,c[1]);b.type="button";b.dataset.id=c[0];b.addEventListener("click",()=>showPlaces(c[0]));$("placeTabs").appendChild(b);});
+  showPlaces("sapa");
+
+  FLOW.forEach(f=>{const b=el("button",null,f.name);b.type="button";b.dataset.id=f.id;b.addEventListener("click",()=>showFlow(f.id));$("mapTabs").appendChild(b);});
+  if(window.L){map=L.map("map",{scrollWheelZoom:false});L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);mapLayer=L.layerGroup().addTo(map);}
+  else $("map").innerHTML='<p class="sub" style="padding:20px">지도를 불러오지 못했습니다. 인터넷 연결을 확인하고 새로 고쳐 주세요.</p>';
+  showFlow("all");
+  spy();
+}
+
+/* 머리의 "다음 할 일": 출발 전에는 가장 이른 미완료 예약, 여행 중에는 지금과 다음 일정 */
+function nextUp(now){
+  const all=[];DAYS.forEach(d=>d.rows.forEach((r,i)=>all.push({t:new Date(d.iso+"T"+r[0].slice(0,5)+":00"),d,r,i})));
+  const first=all[0].t,last=all[all.length-1].t;
+  const dd=Math.ceil((new Date(2026,11,3)-new Date(now.getFullYear(),now.getMonth(),now.getDate()))/864e5);
+  if(now<first){
+    const open=TODO.find(t=>{const c=$(t[0]);return c?!c.checked:!store.get("sapa-check",{})[t[0]];});
+    $("nextLabel").textContent="출발까지 "+dd+"일. 다음 할 일";
+    $("nextMain").textContent=open?open[1]:"예약을 모두 마쳤습니다";
+    $("nextSub").textContent=open?open[2]+". "+open[3]:"준비물만 챙기면 됩니다.";
+  }else if(now>last){
+    $("nextLabel").textContent="다녀온 여행";$("nextMain").textContent="12월 3일부터 8일까지";$("nextSub").textContent="";
+  }else{
+    let cur=all[0];all.forEach(x=>{if(x.t<=now)cur=x;});
+    const nx=all[all.indexOf(cur)+1];
+    nowKey=cur.d.id+":"+cur.i;
+    $("nextLabel").textContent="지금 "+cur.r[0];$("nextMain").textContent=cur.r[2];
+    $("nextSub").textContent=nx?"다음은 "+nx.d.date+" "+nx.r[0]+" "+nx.r[2]:"";
+  }
+}
+
+let payOn=store.get("sapa-pay",true)!==false,curDay=null;
+function showDay(id){
+  const d=DAYS.find(x=>x.id===id);curDay=id;
+  document.querySelectorAll("#dayTabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===id)));
+  $("dayTitle").textContent=d.date+" "+d.dow+", "+d.title;
+  $("dayNote").textContent=d.note;$("dayNote").hidden=!d.note;
+  $("dayTl").innerHTML=d.rows.map((r,i)=>'<li class="k-'+r[1]+(nowKey===d.id+":"+i?" now":"")+'"><time>'+r[0]+'</time><span class="kind">'+KIND[r[1]]+'</span><div class="what"><b>'+r[2]+"</b>"+(r[3]?"<small>"+r[3]+"</small>":"")+(r[4]?'<a target="_blank" rel="noopener" href="'+r[4]+'">구글 지도에서 보기</a>':"")+(payOn?payChips(d.id+"|"+r[0]):"")+"</div></li>").join("");
+}
+
+function checklist(host,rows,isTodo){
+  const saved=store.get("sapa-check",{});
+  /* 예약을 마친 항목. 기기에서 직접 바꾼 값이 없으면 체크된 상태로 보입니다. */
+  Object.keys(BOOKED).forEach(k=>{if(saved[k]===undefined)saved[k]=true;});
+  rows.forEach(r=>{
+    const d=el("div","item");
+    let opts="";
+    if(isTodo&&r[4].length)opts='<ul class="opts">'+r[4].map(o=>"<li>"+(o[3]?"<b>추천</b> ":"")+(o[2]?'<a href="'+o[2]+'"'+(o[2][0]==="#"?"":' target="_blank" rel="noopener"')+">"+o[0]+"</a>":"<span>"+o[0]+"</span>")+(o[1]?"<small>"+o[1]+"</small>":"")+"</li>").join("")+"</ul>";
+    d.innerHTML='<input type="checkbox" id="'+r[0]+'"'+(saved[r[0]]?" checked":"")+'><div class="body"><label class="ttl" for="'+r[0]+'">'+r[1]+"</label>"+(isTodo?'<span class="due">'+r[2]+"</span>":"")+(r[isTodo?3:2]?"<small>"+r[isTodo?3:2]+"</small>":"")+opts+"</div>";
+    $(host).appendChild(d);
+  });
+  $(host).addEventListener("change",e=>{if(e.target.type!=="checkbox")return;const s=store.get("sapa-check",{});s[e.target.id]=e.target.checked;store.set("sapa-check",s);prog();nextUp(new Date());});
+  prog();
+}
+function prog(){
+  const all=document.querySelectorAll("#todoList input"),done=document.querySelectorAll("#todoList input:checked");
+  if(!all.length)return;
+  $("progText").textContent=all.length+"개 중 "+done.length+"개 예약 완료";$("factProg").textContent=done.length+" / "+all.length;
+  $("progBar").style.transform="scaleX("+(done.length/all.length)+")";
+}
+const fmt=n=>(Math.round(n*10)/10).toLocaleString("ko-KR");
+function sumBudget(){
+  let lo=0,hi=0,ac=0,rlo=0,rhi=0;const save={};
+  BUD.forEach(r=>{if(r[3]!=null){lo+=r[3];hi+=r[4];}
+    if(PAID[r[0]]){ac+=PAID[r[0]]/1e4;return;}
+    const v=parseFloat($("in-"+r[0]).value);
+    if(!isNaN(v)){ac+=v;save[r[0]]=v;}else if(r[3]!=null){rlo+=r[3];rhi+=r[4];}});
+  /* 한 사람당: 항공권은 각자, 나머지는 4등분 */
+  const air=FLIGHT.reduce((a,f)=>a+f[1],0)/1e4,share=(ac-air)/4;
+  $("perRows").innerHTML=FLIGHT.map(f=>{const fl=f[1]/1e4,now=fl+share;
+    return "<tr><th>"+f[0]+'</th><td class="r">'+fmt(fl)+'</td><td class="r">'+fmt(share)+'</td><td class="r"><b>'+fmt(now)+'</b></td><td class="r">'+fmt(rlo/4)+" ~ "+fmt(rhi/4)+'</td><td class="r">'+fmt(now+rlo/4)+" ~ "+fmt(now+rhi/4)+"</td></tr>";}).join("");
+  $("sumLeft").textContent=fmt(rlo)+" ~ "+fmt(rhi)+"만 원";
+  store.set("sapa-budget",save);
+  $("sumEst").textContent=fmt(lo)+" ~ "+fmt(hi)+"만 원";$("footEst").textContent=fmt(lo)+" ~ "+fmt(hi);
+  $("factBudget").textContent=Math.round(lo)+"만 ~ "+Math.round(hi)+"만 원";
+  $("sumPer").textContent=fmt(lo/4)+" ~ "+fmt(hi/4)+"만 원";
+  $("sumAct").textContent=fmt(ac)+"만 원";$("footAct").textContent=fmt(ac);
+}
+function conv(){const v=parseFloat($("cvVnd").value)||0;$("cvKrw").textContent="약 "+Math.round(v/19).toLocaleString("ko-KR")+"원";$("cvUsd").textContent="약 "+(v/25550).toFixed(2)+"달러";}
+
+function showPlaces(cat){
+  document.querySelectorAll("#placeTabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===cat)));
+  $("placeList").innerHTML="";
+  PL.filter(p=>p[0]===cat).forEach(p=>{
+    const rate=p[3]?"<b>구글 "+p[3]+"</b> (리뷰 "+p[4]+")":"구글 평점 미확인";
+    $("placeList").appendChild(el("li",null,'<div class="name">'+p[1]+" <span>"+p[2]+'</span></div><div class="meta">'+rate+", "+p[5]+(p[8]?", 한국어 후기 있음":"")+'</div><div class="desc">'+p[6]+'</div><div class="act"><a class="btn" target="_blank" rel="noopener" href="'+gm(p[7])+'">구글 지도</a>'+(p[9]?'<a class="btn" target="_blank" rel="noopener" href="'+p[9]+'">예약 페이지</a>':"")+"</div>"));
+  });
+}
+
+function showFlow(id){
+  const f=FLOW.find(x=>x.id===id);
+  document.querySelectorAll("#mapTabs button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.id===id)));
+  $("mapStops").innerHTML=f.stops.map(s=>"<li><div><b>"+s[0]+"</b><small>"+s[1]+"</small></div></li>").join("");
+  if(!map)return;
+  const css=getComputedStyle(document.documentElement),line=css.getPropertyValue("--move").trim(),alt=css.getPropertyValue("--warn").trim(),surf=css.getPropertyValue("--surface").trim();
+  mapLayer.clearLayers();
+  f.lines.forEach(l=>L.polyline(l,{color:line,weight:4,opacity:.9,lineCap:"round"}).addTo(mapLayer));
+  f.stops.forEach((s,i)=>L.marker(s[2],{icon:L.divIcon({className:"",html:'<div class="pin">'+(i+1)+"</div>",iconSize:[26,26],iconAnchor:[13,13]})}).bindPopup("<b>"+s[0]+"</b><br>"+s[1]).addTo(mapLayer));
+  (f.extra||[]).forEach(x=>L.circleMarker(x[1],{radius:6,color:alt,fillColor:surf,fillOpacity:1,weight:2}).bindTooltip(x[0],{permanent:true,direction:"top"}).addTo(mapLayer));
+  map.invalidateSize();map.fitBounds(f.fit,{padding:[18,18]});
+}
+
+/* 메뉴에서 지금 보고 있는 구역 표시 */
+function spy(){
+  const links=[...document.querySelectorAll("nav.menu a")],secs=links.map(a=>document.querySelector(a.getAttribute("href")));
+  if(!("IntersectionObserver" in window))return;
+  const io=new IntersectionObserver(es=>{es.forEach(e=>{if(e.isIntersecting){links.forEach(a=>a.setAttribute("aria-current",String(a.getAttribute("href")==="#"+e.target.id)));
+    const cur=links.find(a=>a.getAttribute("aria-current")==="true");if(cur&&innerWidth<1040){const ul=cur.closest("ul");ul.scrollLeft=cur.offsetLeft-ul.clientWidth/2+cur.offsetWidth/2;}}});},{rootMargin:"-20% 0px -70% 0px"});
+  secs.forEach(s=>s&&io.observe(s));
+}
+
+/* 이미 연 탭이면 바로 엽니다. 위의 데이터가 모두 준비된 뒤에 실행해야 합니다. */
+if(ok())open();
+})();
+</script>
+</body>
+</html>
